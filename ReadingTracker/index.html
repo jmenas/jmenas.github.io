@@ -907,6 +907,79 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
+    /* ── Reading streak card (top of Home tab) ─────────────────── */
+    .streak-card {
+      background: linear-gradient(160deg, #271b16 0%, var(--surface) 58%);
+      border: 1px solid #5a4630;
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      margin-bottom: .5rem;
+      box-shadow: var(--shadow), 0 0 28px rgba(255,120,30,.08);
+    }
+    .streak-body { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+    @media (min-width: 820px) { .streak-body { grid-template-columns: 1fr minmax(340px, 430px); gap: 1.75rem; align-items: start; } }
+    .streak-main { display: flex; align-items: center; gap: .9rem; }
+    .streak-flame { font-size: 3.1rem; line-height: 1; filter: drop-shadow(0 0 10px rgba(255,120,30,.7)); animation: streak-flicker 1.6s ease-in-out infinite alternate; }
+    .streak-num {
+      font-family: 'Skranji', serif; font-size: clamp(2.9rem, 13vw, 4.4rem); line-height: 1;
+      background: linear-gradient(180deg, #ffe9a8, #ff9a2a 60%, #e5471a);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .streak-label { font-family: 'Skranji', serif; letter-spacing: 1.5px; color: #e8d5a3; font-size: 1rem; text-transform: uppercase; }
+    .streak-sub { font-size: .8rem; color: var(--muted); margin-top: .25rem; }
+    .streak-stats { display: flex; gap: 1.25rem; margin-top: .9rem; font-size: .82rem; color: var(--muted); }
+    .streak-stats b { color: #e8d5a3; font-size: 1rem; }
+    .streak-today-btn {
+      width: 100%; margin-top: 1rem; padding: .85rem 1rem; border: none; border-radius: 12px; cursor: pointer;
+      font-family: 'Skranji', serif; font-size: 1.15rem; letter-spacing: 1px; color: #2a1405;
+      background: linear-gradient(135deg, #ffd27a, #ff9a2a); box-shadow: 0 4px 18px rgba(255,140,40,.35);
+      transition: transform .1s, filter .15s;
+    }
+    .streak-today-btn:hover { filter: brightness(1.08); }
+    .streak-today-btn:active { transform: scale(.98); }
+    .streak-today-btn.done { background: var(--surface2); color: #e8d5a3; box-shadow: none; border: 1px solid #5a4630; cursor: default; filter: none; transform: none; }
+    .streak-next { margin-top: .9rem; }
+    .streak-next-label { font-size: .78rem; color: var(--muted); margin-bottom: .3rem; display: flex; justify-content: space-between; gap: .5rem; }
+    .streak-next-track { height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
+    .streak-next-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffd27a, #ff7a2a); transition: width .6s ease; }
+    .streak-cal-toggle {
+      background: none; border: none; color: var(--muted); cursor: pointer; font-size: .85rem; padding: .2rem 0;
+      display: flex; align-items: center; gap: .4rem; font-family: inherit;
+    }
+    .streak-cal-toggle:hover { color: var(--text); }
+    .streak-cal { margin-top: .6rem; }
+    .streak-cal.collapsed { display: none; }
+    .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: .6rem; }
+    .cal-title { font-family: 'Skranji', serif; letter-spacing: 1px; color: #e8d5a3; font-size: 1.05rem; }
+    .cal-nav button {
+      background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 8px;
+      width: 34px; height: 34px; cursor: pointer; font-size: 1.1rem; line-height: 1;
+    }
+    .cal-nav button:hover:not(:disabled) { border-color: var(--accent); }
+    .cal-nav button:disabled { opacity: .3; cursor: default; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-dow { text-align: center; font-size: .7rem; color: var(--muted); padding-bottom: .15rem; }
+    .cal-day {
+      position: relative; aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface2); color: var(--text); cursor: pointer; padding: 0; font-family: inherit;
+      display: flex; align-items: center; justify-content: center; transition: border-color .12s, transform .08s;
+    }
+    .cal-day:hover:not(:disabled):not(.blank) { border-color: var(--accent); }
+    .cal-day:active:not(:disabled) { transform: scale(.94); }
+    .cal-day .n { position: absolute; top: 3px; left: 5px; font-size: .62rem; color: var(--muted); }
+    .cal-day .sword { font-size: 1.35rem; line-height: 1; }
+    .cal-day.marked { background: linear-gradient(145deg, #3d2b15, #2a1d10); border-color: #c4a55a; }
+    .cal-day.marked .n { color: #e8d5a3; }
+    .cal-day.today { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .cal-day.future { opacity: .3; cursor: default; }
+    .cal-day.blank { visibility: hidden; }
+    @keyframes streak-flicker { from { transform: scale(1) rotate(-2deg); } to { transform: scale(1.07) rotate(2deg); } }
+    @media (prefers-reduced-motion: reduce) { .streak-flame { animation: none; } }
+
+    /* Streak badges on the Achievements tab */
+    .achievement-card.streak-achv { grid-column: 1 / -1; }
+    .streak-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: .9rem .5rem; }
+
     /* ── Achievements ─────────────────────────────────────────── */
     .achievements-grid {
       display: grid;
@@ -1157,6 +1230,8 @@
     <!-- ── DASHBOARD TAB ──────────────────────────────────────── -->
     <div class="tab-panel active" id="tab-dashboard">
 
+      <div id="streak-card" class="streak-card"></div>
+
       <p class="section-title">Highlights</p>
       <div class="stat-grid" id="stat-grid"></div>
       <div class="charts-grid">
@@ -1398,6 +1473,9 @@
 // State
 // ─────────────────────────────────────────────────────────────────
 let allBooks = [];
+let readingDays = new Set();      // 'yyyy-MM-dd' strings: every day marked as read
+let readingLogReady = false;      // false until the sheet's log has loaded
+let readingLogError = '';
 let charts = {};
 
 const STORAGE_KEY = 'reading-tracker-url';
@@ -1875,6 +1953,9 @@ async function fetchData() {
     const books = parseJSON(json.data);
     if (books.length === 0) throw new Error('No data rows found. Check your sheet has a header row and at least one book.');
     allBooks = books;
+    readingLogReady = Array.isArray(json.log);
+    readingLogError = json.logError || '';
+    readingDays = new Set(readingLogReady ? json.log.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(String(k))) : []);
     renderAll();
     setSyncStatus('synced', `Synced · ${new Date().toLocaleTimeString()}`);
     document.getElementById('config-panel').style.display = 'none';
@@ -1953,6 +2034,278 @@ async function postToSheet(payload) {
 }
 
 // ─────────────────────────────────────────────────────────────────
+// Reading streak: calendar, daily check-off, milestones
+// ─────────────────────────────────────────────────────────────────
+const STREAK_CAL_KEY = 'biblio-streak-cal';
+const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const STREAK_MILESTONES = [
+  { days: 7,    name: 'Kindling',         icon: '🕯️', tier: 1 },
+  { days: 14,   name: 'Torchbearer',      icon: '🪔', tier: 1 },
+  { days: 30,   name: 'Hearth Keeper',    icon: '🏕️', tier: 1 },
+  { days: 60,   name: 'Shieldbearer',     icon: '🛡️', tier: 2 },
+  { days: 100,  name: 'Warband Veteran',  icon: '⚔️', tier: 2 },
+  { days: 200,  name: 'Axe of Ages',      icon: '🪓', tier: 2 },
+  { days: 365,  name: 'Year of the Wolf', icon: '🐺', tier: 3 },
+  { days: 500,  name: 'Dragon Hoard',     icon: '🐉', tier: 3 },
+  { days: 750,  name: 'Skullcrowned',     icon: '💀', tier: 3 },
+  { days: 1000, name: 'Immortal Flame',   icon: '👑', tier: 4 },
+  { days: 1500, name: 'Volcano Lord',     icon: '🌋', tier: 4 },
+  { days: 2000, name: 'Undying Saga',     icon: '♾️', tier: 4 },
+];
+
+let streakView = null;            // { y, m0 } while browsing another month; null = this month
+let streakSaveChain = Promise.resolve();
+
+const pad2 = n => String(n).padStart(2, '0');
+// A calendar day in YOUR local time zone, as 'yyyy-MM-dd'
+function dateKey(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+function todayKey() { return dateKey(new Date()); }
+// Whole-day number for a key (UTC maths, so daylight-saving changes can't skew it)
+function dayNum(key) { const [y, m, d] = key.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 86400000); }
+
+// Current streak counts back from today. If today isn't marked yet it counts back from
+// yesterday, so the streak isn't shown as broken until the day is actually over.
+function calcStreaks(daysSet, today) {
+  const nums = new Set([...daysSet].map(dayNum));
+  if (!nums.size) return { current: 0, best: 0 };
+  const t = dayNum(today);
+  let n = nums.has(t) ? t : t - 1, current = 0;
+  while (nums.has(n)) { current++; n--; }
+  let best = 0, run = 0, prev = null;
+  [...nums].sort((a, b) => a - b).forEach(v => {
+    run = (prev !== null && v === prev + 1) ? run + 1 : 1;
+    if (run > best) best = run;
+    prev = v;
+  });
+  return { current, best };
+}
+
+// The grid cells for one month, Sunday-first
+function buildCalendarCells(year, month0, daysSet, today) {
+  const lead  = new Date(year, month0, 1).getDay();            // 0 = Sunday
+  const count = new Date(year, month0 + 1, 0).getDate();
+  let html = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<div class="cal-dow">${d}</div>`).join('');
+  for (let i = 0; i < lead; i++) html += '<div class="cal-day blank"></div>';
+  for (let d = 1; d <= count; d++) {
+    const key = `${year}-${pad2(month0 + 1)}-${pad2(d)}`;
+    const marked = daysSet.has(key), future = key > today;
+    html += `<button type="button" class="cal-day${marked ? ' marked' : ''}${key === today ? ' today' : ''}${future ? ' future' : ''}"
+      data-streak="day" data-key="${key}" ${future ? 'disabled' : ''} aria-pressed="${marked}"
+      aria-label="${MONTH_NAMES[month0]} ${d}${marked ? ', read' : ''}"><span class="n">${d}</span>${marked ? '<span class="sword">⚔️</span>' : ''}</button>`;
+  }
+  return html;
+}
+
+function renderStreak() {
+  const host = document.getElementById('streak-card');
+  if (!host) return;
+
+  if (!readingLogReady) {
+    host.innerHTML = `
+      <div class="streak-main">
+        <div class="streak-flame">🔥</div>
+        <div>
+          <div class="streak-label">Reading Streak</div>
+          <div class="streak-sub">The reading log isn't connected yet. Update your Google Apps Script with the latest code, redeploy, then tap ↻.${readingLogError ? ` (${esc(readingLogError)})` : ''}</div>
+        </div>
+      </div>`;
+    return;
+  }
+
+  const today = todayKey();
+  const { current, best } = calcStreaks(readingDays, today);
+  const markedToday = readingDays.has(today);
+  const next = STREAK_MILESTONES.find(m => m.days > current);
+  const nowD = new Date();
+  const view = streakView || { y: nowD.getFullYear(), m0: nowD.getMonth() };
+  const collapsed = (() => { try { return localStorage.getItem(STREAK_CAL_KEY) === 'collapsed'; } catch (e) { return false; } })();
+
+  const sub = markedToday
+    ? "Today's quest is complete. The fire burns on."
+    : current > 0 ? 'Read today to keep the fire alive!' : 'Mark today to light the fire.';
+  const nextHtml = next ? `
+      <div class="streak-next">
+        <div class="streak-next-label"><span>${next.icon} ${esc(next.name)}</span><span>${(next.days - current).toLocaleString()} day${next.days - current === 1 ? '' : 's'} to go</span></div>
+        <div class="streak-next-track"><div class="streak-next-fill" style="width:${Math.min(100, current / next.days * 100)}%"></div></div>
+      </div>` : '';
+
+  host.innerHTML = `
+    <div class="streak-body">
+      <div class="streak-left">
+        <div class="streak-main">
+          <div class="streak-flame">🔥</div>
+          <div>
+            <div class="streak-num">${current.toLocaleString()}</div>
+            <div class="streak-label">Day Reading Streak</div>
+          </div>
+        </div>
+        <div class="streak-sub">${sub}</div>
+        <div class="streak-stats">
+          <div>Best streak <b>${best.toLocaleString()}</b></div>
+          <div>Days read <b>${readingDays.size.toLocaleString()}</b></div>
+        </div>
+        <button type="button" class="streak-today-btn${markedToday ? ' done' : ''}" data-streak="today" ${markedToday ? 'disabled' : ''}>
+          ${markedToday ? '⚔️ Quest complete' : '⚔️ I read today'}
+        </button>
+        ${nextHtml}
+      </div>
+      <div class="streak-right">
+        <button type="button" class="streak-cal-toggle" data-streak="cal">📅 Calendar <span>${collapsed ? '▸' : '▾'}</span></button>
+        <div class="streak-cal${collapsed ? ' collapsed' : ''}">
+          <div class="cal-nav">
+            <button type="button" data-streak="prev" aria-label="Previous month">‹</button>
+            <div class="cal-title">${MONTH_NAMES[view.m0]} ${view.y}</div>
+            <button type="button" data-streak="next" aria-label="Next month" ${streakView ? '' : 'disabled'}>›</button>
+          </div>
+          <div class="cal-grid">${buildCalendarCells(view.y, view.m0, readingDays, today)}</div>
+        </div>
+      </div>
+    </div>`;
+
+  host.onclick = e => {
+    const el = e.target.closest('[data-streak]');
+    if (!el || el.disabled) return;
+    const a = el.dataset.streak;
+    if (a === 'today') toggleReadingDay(todayKey());
+    else if (a === 'day') toggleReadingDay(el.dataset.key);
+    else if (a === 'prev' || a === 'next') {
+      const base = streakView || { y: new Date().getFullYear(), m0: new Date().getMonth() };
+      const d = new Date(base.y, base.m0 + (a === 'next' ? 1 : -1), 1);
+      const cur = new Date();
+      streakView = (d.getFullYear() === cur.getFullYear() && d.getMonth() === cur.getMonth()) ? null : { y: d.getFullYear(), m0: d.getMonth() };
+      renderStreak();
+    } else if (a === 'cal') {
+      try { localStorage.setItem(STREAK_CAL_KEY, collapsed ? 'open' : 'collapsed'); } catch (e2) {}
+      renderStreak();
+    }
+  };
+}
+
+// Mark or unmark a day. The screen updates immediately; if the save fails it rolls back.
+function toggleReadingDay(key) {
+  if (!readingLogReady) return;
+  const today = todayKey();
+  if (key > today) return;                               // no marking days in the future
+  unlockAudio();                                         // lets the milestone sound play
+
+  const nowRead = !readingDays.has(key);
+  const before = calcStreaks(readingDays, today).current;
+  if (nowRead) readingDays.add(key); else readingDays.delete(key);
+  const after = calcStreaks(readingDays, today).current;
+  renderStreak();
+  renderAchievements();
+
+  // Demo mode / no sheet connected: keep it for this session only
+  if (!document.getElementById('sheet-url').value.trim()) {
+    if (nowRead) celebrateStreakMilestone(before, after);
+    return;
+  }
+
+  setSyncStatus('loading', 'Saving…');
+  streakSaveChain = streakSaveChain
+    .then(() => postToSheet({ action: 'logDay', date: key, read: nowRead }))
+    .then(() => {
+      clearError();
+      setSyncStatus('synced', `Reading log saved · ${new Date().toLocaleTimeString()}`);
+      if (nowRead) celebrateStreakMilestone(before, after);   // only celebrate once it is safely saved
+    })
+    .catch(err => {
+      if (nowRead) readingDays.delete(key); else readingDays.add(key);
+      renderStreak();
+      renderAchievements();
+      setSyncStatus('error', 'Save failed');
+      showError(`Could not save that reading day: ${err.message}. Check that your Apps Script has the latest reading-log code.`);
+    });
+}
+
+// If the streak just crossed a milestone (7, 30, 100 ...), play the celebration
+function celebrateStreakMilestone(before, after) {
+  const hit = STREAK_MILESTONES.filter(m => m.days > before && m.days <= after).pop();
+  if (!hit) return;
+  // The celebration is purely cosmetic: nothing in here may ever disturb the saved data
+  let cover = DEFAULT_COVER;
+  try { cover = makeStreakPlaque(hit.days); } catch (e) { /* fall back to the default cover */ }
+  try {
+    Promise.resolve(playConquestAnimation({
+      banner: `${hit.days}-DAY STREAK!`,
+      title: `${hit.icon} ${hit.name}`,
+      cover,
+    })).catch(() => {});
+  } catch (e) { /* ignore */ }
+}
+
+// A little leather-and-gold plaque, drawn on the fly, that the celebration slashes in half
+function makeStreakPlaque(days) {
+  const c = document.createElement('canvas');
+  c.width = 267; c.height = 400;
+  const g = c.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, 0, 400);
+  bg.addColorStop(0, '#3a2216'); bg.addColorStop(1, '#1d100a');
+  g.fillStyle = bg; g.fillRect(0, 0, 267, 400);
+  const glow = g.createRadialGradient(133, 180, 10, 133, 180, 190);
+  glow.addColorStop(0, 'rgba(255,140,40,.55)'); glow.addColorStop(1, 'rgba(255,140,40,0)');
+  g.fillStyle = glow; g.fillRect(0, 0, 267, 400);
+  g.strokeStyle = '#c4a55a';
+  g.lineWidth = 6; g.strokeRect(10, 10, 247, 380);
+  g.lineWidth = 2; g.strokeRect(22, 22, 223, 356);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const emoji = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif';
+  g.font = `92px ${emoji}`; g.fillText('🔥', 133, 105);
+  g.fillStyle = '#ffd27a';
+  let size = 108;
+  do { g.font = `bold ${size}px Skranji, serif`; size -= 6; } while (g.measureText(String(days)).width > 195 && size > 30);
+  g.fillText(String(days), 133, 210);
+  g.font = 'bold 32px Skranji, serif'; g.fillText('DAY STREAK', 133, 288);
+  g.font = `34px ${emoji}`; g.fillText('⚔️', 133, 345);
+  return c.toDataURL('image/jpeg', 0.9);
+}
+
+// Streak badges for the top of the Achievements tab (earned by your BEST streak, so they're never lost)
+function streakAchievementCard() {
+  if (!readingLogReady) return '';
+  const { current, best } = calcStreaks(readingDays, todayKey());
+  const earned = STREAK_MILESTONES.filter(m => best >= m.days).length;
+  const next = STREAK_MILESTONES.find(m => best < m.days);
+  const badges = STREAK_MILESTONES.map(m => {
+    const got = best >= m.days;
+    return `
+      <div class="achievement-level">
+        <div class="level-badge ${got ? 'earned earned-' + m.tier : 'locked'}" title="${esc(m.name)} — ${m.days.toLocaleString()}-day streak">${m.icon}</div>
+        <div class="level-name">${esc(m.name)}</div>
+        <div class="level-req">${m.days.toLocaleString()} days</div>
+      </div>`;
+  }).join('');
+  const pct = next ? Math.min(100, current / next.days * 100) : 100;
+  const label = next
+    ? `<span>${current.toLocaleString()} / ${next.days.toLocaleString()} days towards ${esc(next.name)}</span><span>Best ${best.toLocaleString()}</span>`
+    : `<span>🎉 Fully unlocked!</span><span>Best ${best.toLocaleString()} days</span>`;
+  return `
+    <div class="achievement-card streak-achv">
+      <div class="achievement-header">
+        <div class="achievement-icon">🔥</div>
+        <div>
+          <div class="achievement-genre">Reading Streak</div>
+          <div class="achievement-count">Best streak ${best.toLocaleString()} day${best === 1 ? '' : 's'} · ${earned} / ${STREAK_MILESTONES.length} badges</div>
+        </div>
+      </div>
+      <div class="streak-levels">${badges}</div>
+      <div class="achievement-progress">
+        <div class="progress-bar-track"><div class="progress-bar-fill ${next ? '' : 'complete'}" style="width:${pct}%"></div></div>
+        <div class="progress-label">${label}</div>
+      </div>
+    </div>`;
+}
+
+// Keep "today" correct if the app is left open past midnight or the phone wakes the next day
+function scheduleStreakMidnightRefresh() {
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2);
+  setTimeout(() => { renderStreak(); scheduleStreakMidnightRefresh(); }, next - now);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) renderStreak(); });
+scheduleStreakMidnightRefresh();
+
+// ─────────────────────────────────────────────────────────────────
 // My Top Ten: set a book's rank and shift the other books to match
 // ─────────────────────────────────────────────────────────────────
 const TOP_TEN_SIZE = 10;
@@ -2012,7 +2365,7 @@ function loadCoverForAnimation(src) {
   });
 }
 
-async function playConquestAnimation({ title = '', cover = DEFAULT_COVER } = {}) {
+async function playConquestAnimation({ title = '', cover = DEFAULT_COVER, banner = 'BOOK CONQUERED!' } = {}) {
   document.getElementById('conquest-overlay')?.remove();
   const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -2022,7 +2375,7 @@ async function playConquestAnimation({ title = '', cover = DEFAULT_COVER } = {})
   const overlay = document.createElement('div');
   overlay.id = 'conquest-overlay';
   overlay.setAttribute('role', 'status');
-  overlay.setAttribute('aria-label', `Book conquered: ${title}`);
+  overlay.setAttribute('aria-label', `${banner} ${title}`);
   if (reduced) overlay.classList.add('cq-reduced');
   overlay.innerHTML = `
     <canvas id="conquest-canvas"></canvas>
@@ -2042,6 +2395,7 @@ async function playConquestAnimation({ title = '', cover = DEFAULT_COVER } = {})
       </div>
     </div>`;
   overlay.querySelector('.cq-title').textContent = title;
+  overlay.querySelector('.cq-banner').textContent = banner;
   const coverBox = overlay.querySelector('.cq-cover');
   if (img) {
     coverBox.style.setProperty('--cq-ar', `${img.naturalWidth} / ${img.naturalHeight}`);
@@ -2362,6 +2716,7 @@ function renderAll() {
   tabs.style.borderBottomColor = 'transparent';
   tabs.style.background = 'transparent';
   document.querySelector('main').classList.add('hero-active');
+  renderStreak();
   renderStats();
   renderGenreFilter();
   renderTable();
@@ -3388,7 +3743,7 @@ function renderAchievements() {
     return countB - countA;
   });
 
-  container.innerHTML = sortedGenres.map(({ genre, icon, levels }) => {
+  container.innerHTML = streakAchievementCard() + sortedGenres.map(({ genre, icon, levels }) => {
     // Flexible match: sheet value may differ slightly in case / spacing
     const count = Object.entries(genreCount)
       .filter(([g]) => g.toLowerCase() === genre.toLowerCase())
@@ -3546,6 +3901,15 @@ function loadDemo() {
 
   document.getElementById('sheet-url').value = '';
   setSyncStatus('synced', 'Demo data loaded');
+  readingLogReady = true;
+  readingLogError = '';
+  readingDays = new Set();
+  {
+    const t = new Date();
+    [...Array(12).keys(), ...[15, 16, 17, 18, 22, 23, 24, 25, 26, 27, 28]].forEach(back => {
+      readingDays.add(dateKey(new Date(t.getFullYear(), t.getMonth(), t.getDate() - back)));
+    });
+  }
   renderAll();
   document.getElementById('config-panel').style.display = 'none';
   showEmptyState(false);
