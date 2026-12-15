@@ -964,8 +964,8 @@
       background: var(--surface2); color: var(--text); cursor: pointer; padding: 0; font-family: inherit;
       display: flex; align-items: center; justify-content: center; transition: border-color .12s, transform .08s;
     }
-    .cal-day:hover:not(:disabled):not(.blank) { border-color: var(--accent); }
-    .cal-day:active:not(:disabled) { transform: scale(.94); }
+    .cal-day:hover:not(:disabled):not(.blank):not(.static) { border-color: var(--accent); }
+    .cal-day:active:not(:disabled):not(.static) { transform: scale(.94); }
     .cal-day .n { position: absolute; top: 3px; left: 5px; font-size: .62rem; color: var(--muted); }
     .cal-day .sword { font-size: 1.35rem; line-height: 1; }
     .cal-day.marked { background: linear-gradient(145deg, #3d2b15, #2a1d10); border-color: #c4a55a; }
@@ -975,6 +975,16 @@
     .cal-day.blank { visibility: hidden; }
     @keyframes streak-flicker { from { transform: scale(1) rotate(-2deg); } to { transform: scale(1.07) rotate(2deg); } }
     @media (prefers-reduced-motion: reduce) { .streak-flame { animation: none; } }
+
+    /* ── Viewer (read-only) mode: friends and family see the app without editing tools ── */
+    body.viewer .owner-only { display: none !important; }
+    body.viewer #add-book-btn { display: none !important; }
+    body.viewer .tbr-card, body.viewer .top-ten-item { cursor: default; }
+    body.viewer .series-cover-wrap { cursor: default; }
+    body.viewer .series-cover-wrap:hover .series-cover-img,
+    body.viewer .series-cover-wrap:hover .series-cover-placeholder { outline: none; }
+    .cal-day.static { cursor: default; }
+    .owner-signin-note { margin: -.3rem 0 .8rem; }
 
     /* Streak badges on the Achievements tab */
     .achievement-card.streak-achv { grid-column: 1 / -1; }
@@ -1176,6 +1186,20 @@
 
   <!-- Config Panel -->
   <div id="config-panel">
+    <h2>🗝 Owner Sign-in</h2>
+    <p class="help-text owner-signin-note" id="owner-status"></p>
+    <div class="config-row">
+      <div class="config-field" style="flex:2">
+        <label for="owner-key">Passkey</label>
+        <input id="owner-key" type="password" name="owner-passkey" autocomplete="new-password" placeholder="Enter your passkey to edit…" />
+      </div>
+      <div style="display:flex; gap:.5rem;">
+        <button class="btn btn-accent" onclick="signInOwner()">Unlock</button>
+        <button class="btn" id="owner-signout" onclick="signOutOwner()" style="display:none">Sign out</button>
+      </div>
+    </div>
+
+    <div class="owner-only" id="owner-settings" style="margin-top:1.5rem">
     <h2>📋 Google Sheet Setup</h2>
     <div class="config-row">
       <div class="config-field" style="flex:2">
@@ -1211,6 +1235,7 @@
         <input type="checkbox" id="sound-toggle" /> 🔊 Celebration sound
       </label>
       <span style="font-size:.78rem;color:var(--muted)">Try the app with sample data before connecting your sheet.</span>
+    </div>
     </div>
   </div>
 
@@ -1255,7 +1280,7 @@
       <!-- Top Ten Books -->
       <div id="top-ten-section" style="display:none">
         <p class="section-title">My Top Ten</p>
-        <p class="tbr-hint">Drag books to rank them — it saves to your sheet automatically. Click a book to edit it.</p>
+        <p class="tbr-hint owner-only">Drag books to rank them — it saves to your sheet automatically. Click a book to edit it.</p>
         <div class="top-ten-list" id="top-ten-list"></div>
       </div>
 
@@ -1268,7 +1293,7 @@
       <!-- Up Next -->
       <div id="up-next-section" style="display:none">
         <p class="section-title">To Be Read</p>
-        <p class="tbr-hint">Drag books to set your reading order — it saves to your sheet automatically.</p>
+        <p class="tbr-hint owner-only">Drag books to set your reading order — it saves to your sheet automatically.</p>
         <div class="reading-grid" id="up-next-grid"></div>
       </div>
     </div>
@@ -1300,7 +1325,7 @@
               <th class="sortable" data-col="date" id="sort-date-col">Date Read</th>
               <th class="sortable" data-col="rating">Rating</th>
               <th>Status</th>
-              <th></th>
+              <th class="owner-only"></th>
             </tr>
           </thead>
           <tbody id="book-table-body"></tbody>
@@ -1476,6 +1501,9 @@ let allBooks = [];
 let readingDays = new Set();      // 'yyyy-MM-dd' strings: every day marked as read
 let readingLogReady = false;      // false until the sheet's log has loaded
 let readingLogError = '';
+let ownerKey = '';                // your passkey, saved only in this browser. Blank = view-only visitor.
+try { ownerKey = localStorage.getItem('biblio-owner-key') || ''; } catch (e) {}
+let isOwner = !!ownerKey;         // assumed true until the script says otherwise
 let charts = {};
 
 const STORAGE_KEY = 'reading-tracker-url';
@@ -1916,7 +1944,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const url = (!saved || isOldCsv) ? DEFAULT_SHEET_URL : saved;
   if (isOldCsv || !saved) localStorage.setItem(STORAGE_KEY, DEFAULT_SHEET_URL);
   document.getElementById('sheet-url').value = url;
-  fetchData();
+  fetchData().finally(() => verifyStoredKey());
 });
 
 // ─────────────────────────────────────────────────────────────────
@@ -2022,16 +2050,121 @@ function parseJSON(rows) {
 // ─────────────────────────────────────────────────────────────────
 async function postToSheet(payload) {
   const url = document.getElementById('sheet-url').value.trim();
+  const body = ownerKey ? { ...payload, key: ownerKey } : payload;   // every write carries the passkey
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain' }, // Apps Script requires text/plain for POST
-    body: JSON.stringify(payload),
+    body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();
-  if (!json.ok) throw new Error(json.message || 'Script error');
+  if (!json.ok) {
+    if (json.locked) {
+      if (ownerKey) keyRejected();                 // the saved passkey no longer works
+      throw new Error('Editing is locked: your passkey is missing or was not accepted');
+    }
+    throw new Error(json.message || 'Script error');
+  }
   return json;
 }
+
+// ─────────────────────────────────────────────────────────────────
+// Owner mode: everyone can VIEW; only someone with the passkey can edit.
+// (The real lock is in the Apps Script, which refuses writes without the
+// key. Hiding buttons here is just so visitors aren't shown tools that
+// wouldn't work for them.)
+// ─────────────────────────────────────────────────────────────────
+const OWNER_KEY_STORAGE = 'biblio-owner-key';
+
+function applyOwnerMode() {
+  document.body.classList.toggle('viewer', !isOwner);
+  refreshOwnerPanel();
+}
+
+function setOwnerMode(on) {
+  isOwner = on;
+  applyOwnerMode();
+  // Redraw so drag handles, edit buttons and the calendar match the new mode
+  if (document.getElementById('app-content').style.display !== 'none') renderAll();
+}
+
+function ownerStatus(msg) {
+  const el = document.getElementById('owner-status');
+  if (el) el.textContent = msg;
+}
+
+function refreshOwnerPanel() {
+  const input = document.getElementById('owner-key');
+  const out = document.getElementById('owner-signout');
+  if (!input || !out) return;
+  input.value = '';
+  out.style.display = isOwner ? '' : 'none';
+  input.placeholder = isOwner ? 'Passkey saved on this device ✓' : 'Enter your passkey to edit…';
+  ownerStatus(isOwner
+    ? '✅ Owner mode is on in this browser: you can add, edit and reorder.'
+    : "👀 You're viewing in read-only mode. If this is your tracker, enter your passkey to unlock editing.");
+}
+
+async function checkKeyWithScript(key) {
+  const res = await fetch(document.getElementById('sheet-url').value.trim(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ action: 'checkKey', key }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function signInOwner() {
+  const key = document.getElementById('owner-key').value.trim();
+  if (!key) { ownerStatus('Enter your passkey first.'); return; }
+  ownerStatus('Checking…');
+  try {
+    const json = await checkKeyWithScript(key);
+    if (json.ok) {
+      ownerKey = key;
+      try { localStorage.setItem(OWNER_KEY_STORAGE, key); } catch (e) {}
+      clearError();
+      setOwnerMode(true);
+    } else if (json.locked) {
+      ownerStatus("That passkey wasn't accepted.");
+    } else if (/unknown action/i.test(json.message || '')) {
+      ownerStatus("Your Apps Script doesn't support passkeys yet. Update it with the latest code and redeploy it.");
+    } else {
+      ownerStatus(json.message || 'Something went wrong.');
+    }
+  } catch (err) {
+    ownerStatus(`Couldn't reach the sheet: ${err.message}`);
+  }
+}
+
+function signOutOwner() {
+  ownerKey = '';
+  try { localStorage.removeItem(OWNER_KEY_STORAGE); } catch (e) {}
+  setOwnerMode(false);
+}
+
+// A saved passkey the script no longer accepts (for example you changed APP_KEY): back to view-only
+function keyRejected() {
+  ownerKey = '';
+  try { localStorage.removeItem(OWNER_KEY_STORAGE); } catch (e) {}
+  setOwnerMode(false);
+}
+
+// On startup, quietly confirm a saved passkey still works
+async function verifyStoredKey() {
+  if (!ownerKey) return;
+  try {
+    const json = await checkKeyWithScript(ownerKey);
+    if (!json.ok && json.locked) {
+      keyRejected();
+      showError('Your saved passkey was not accepted, so editing is switched off. Enter the current passkey in ⚙ to unlock it.');
+    }
+  } catch (e) { /* offline or a script hiccup: leave things as they are */ }
+}
+
+document.getElementById('owner-key').addEventListener('keydown', e => { if (e.key === 'Enter') signInOwner(); });
+applyOwnerMode();
 
 // ─────────────────────────────────────────────────────────────────
 // Reading streak: calendar, daily check-off, milestones
@@ -2081,7 +2214,7 @@ function calcStreaks(daysSet, today) {
 }
 
 // The grid cells for one month, Sunday-first
-function buildCalendarCells(year, month0, daysSet, today) {
+function buildCalendarCells(year, month0, daysSet, today, editable = true) {
   const lead  = new Date(year, month0, 1).getDay();            // 0 = Sunday
   const count = new Date(year, month0 + 1, 0).getDate();
   let html = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<div class="cal-dow">${d}</div>`).join('');
@@ -2089,9 +2222,12 @@ function buildCalendarCells(year, month0, daysSet, today) {
   for (let d = 1; d <= count; d++) {
     const key = `${year}-${pad2(month0 + 1)}-${pad2(d)}`;
     const marked = daysSet.has(key), future = key > today;
-    html += `<button type="button" class="cal-day${marked ? ' marked' : ''}${key === today ? ' today' : ''}${future ? ' future' : ''}"
-      data-streak="day" data-key="${key}" ${future ? 'disabled' : ''} aria-pressed="${marked}"
-      aria-label="${MONTH_NAMES[month0]} ${d}${marked ? ', read' : ''}"><span class="n">${d}</span>${marked ? '<span class="sword">⚔️</span>' : ''}</button>`;
+    const inner = `<span class="n">${d}</span>${marked ? '<span class="sword">⚔️</span>' : ''}`;
+    const cls = `cal-day${marked ? ' marked' : ''}${key === today ? ' today' : ''}${future ? ' future' : ''}`;
+    const label = `${MONTH_NAMES[month0]} ${d}${marked ? ', read' : ''}`;
+    html += editable
+      ? `<button type="button" class="${cls}" data-streak="day" data-key="${key}" ${future ? 'disabled' : ''} aria-pressed="${marked}" aria-label="${label}">${inner}</button>`
+      : `<div class="${cls} static" aria-label="${label}">${inner}</div>`;     // visitors: a plain, non-clickable calendar
   }
   return html;
 }
@@ -2120,9 +2256,11 @@ function renderStreak() {
   const view = streakView || { y: nowD.getFullYear(), m0: nowD.getMonth() };
   const collapsed = (() => { try { return localStorage.getItem(STREAK_CAL_KEY) === 'collapsed'; } catch (e) { return false; } })();
 
-  const sub = markedToday
-    ? "Today's quest is complete. The fire burns on."
-    : current > 0 ? 'Read today to keep the fire alive!' : 'Mark today to light the fire.';
+  const sub = !isOwner
+    ? (markedToday ? 'Read today. The fire burns on.' : '')
+    : markedToday
+      ? "Today's quest is complete. The fire burns on."
+      : current > 0 ? 'Read today to keep the fire alive!' : 'Mark today to light the fire.';
   const nextHtml = next ? `
       <div class="streak-next">
         <div class="streak-next-label"><span>${next.icon} ${esc(next.name)}</span><span>${(next.days - current).toLocaleString()} day${next.days - current === 1 ? '' : 's'} to go</span></div>
@@ -2144,9 +2282,9 @@ function renderStreak() {
           <div>Best streak <b>${best.toLocaleString()}</b></div>
           <div>Days read <b>${readingDays.size.toLocaleString()}</b></div>
         </div>
-        <button type="button" class="streak-today-btn${markedToday ? ' done' : ''}" data-streak="today" ${markedToday ? 'disabled' : ''}>
+        ${isOwner ? `<button type="button" class="streak-today-btn${markedToday ? ' done' : ''}" data-streak="today" ${markedToday ? 'disabled' : ''}>
           ${markedToday ? '⚔️ Quest complete' : '⚔️ I read today'}
-        </button>
+        </button>` : ''}
         ${nextHtml}
       </div>
       <div class="streak-right">
@@ -2157,7 +2295,7 @@ function renderStreak() {
             <div class="cal-title">${MONTH_NAMES[view.m0]} ${view.y}</div>
             <button type="button" data-streak="next" aria-label="Next month" ${streakView ? '' : 'disabled'}>›</button>
           </div>
-          <div class="cal-grid">${buildCalendarCells(view.y, view.m0, readingDays, today)}</div>
+          <div class="cal-grid">${buildCalendarCells(view.y, view.m0, readingDays, today, isOwner)}</div>
         </div>
       </div>
     </div>`;
@@ -2183,7 +2321,7 @@ function renderStreak() {
 
 // Mark or unmark a day. The screen updates immediately; if the save fails it rolls back.
 function toggleReadingDay(key) {
-  if (!readingLogReady) return;
+  if (!readingLogReady || !isOwner) return;
   const today = todayKey();
   if (key > today) return;                               // no marking days in the future
   unlockAudio();                                         // lets the milestone sound play
@@ -2535,6 +2673,7 @@ let modalMode = 'add'; // 'add' | 'edit'
 let editingTitle = null;
 
 function openAddModal() {
+  if (!isOwner) return;
   modalMode = 'add';
   editingTitle = null;
   document.getElementById('modal-title').textContent = 'Add Book';
@@ -2546,6 +2685,7 @@ function openAddModal() {
 }
 
 function openEditModal(title) {
+  if (!isOwner) return;
   const b = allBooks.find(book => book.title === title);
   if (!b) return;
   modalMode = 'edit';
@@ -2867,7 +3007,7 @@ function renderTable() {
       <td style="white-space:nowrap">${b.date ? formatDate(b.date) : '—'}</td>
       <td>${b.rating ? renderStars(b.rating) : '—'}</td>
       <td><span class="badge" style="${statusColor(b.status)}">${b.status}</span></td>
-      <td><button class="btn edit-btn" style="padding:.25rem .6rem;font-size:.75rem" data-title="${esc(b.title)}">✏ Edit</button></td>
+      <td class="owner-only"><button class="btn edit-btn" style="padding:.25rem .6rem;font-size:.75rem" data-title="${esc(b.title)}">✏ Edit</button></td>
     </tr>`;
   }).join('') || `<tr><td colspan="11" style="text-align:center;padding:2rem;color:var(--muted)">No books match your filters.</td></tr>`;
 
@@ -2917,7 +3057,7 @@ function renderCurrentlyReading() {
         <div class="book-author">${esc(b.author)}</div>
         ${b.genre ? `<span class="badge">${esc(b.genre)}</span>` : ''}
         ${b.pages ? `<small style="color:var(--muted)">${b.pages} pages</small>` : ''}
-        <small style="color:var(--accent);font-size:.72rem;margin-top:.1rem">✏ Click to edit</small>
+        <small class="owner-only" style="color:var(--accent);font-size:.72rem;margin-top:.1rem">✏ Click to edit</small>
       </div>
     </div>
   `).join('');
@@ -2962,7 +3102,7 @@ function renderUpNext() {
         <div class="book-author">${esc(b.author)}</div>
         ${b.genre ? `<span class="badge">${esc(b.genre)}</span>` : ''}
         ${b.pages ? `<small style="color:var(--muted)">${b.pages} pages</small>` : ''}
-        <small style="color:var(--accent);font-size:.72rem;margin-top:.1rem">✏ Click to edit</small>
+        <small class="owner-only" style="color:var(--accent);font-size:.72rem;margin-top:.1rem">✏ Click to edit</small>
       </div>
     </div>
   `).join('');
@@ -2973,6 +3113,7 @@ function renderUpNext() {
 
   if (typeof Sortable !== 'undefined') {
     upNextSortable = Sortable.create(grid, {
+      disabled: !isOwner,
       animation: 150,
       draggable: '.tbr-card',
       ghostClass: 'tbr-ghost',
@@ -2990,6 +3131,7 @@ function renderUpNext() {
 
 // Reads the new order from the DOM, updates local data, and saves to the sheet.
 function saveTbrOrder() {
+  if (!isOwner) return;
   const grid = document.getElementById('up-next-grid');
   const titles = [...grid.querySelectorAll('.tbr-card')].map(el => el.dataset.title);
 
@@ -3066,6 +3208,7 @@ function renderTopTen() {
   // Drag to reorder (press-and-hold on touch screens so scrolling still works)
   if (typeof Sortable !== 'undefined') {
     topTenSortable = Sortable.create(list, {
+      disabled: !isOwner,
       animation: 150,
       draggable: '.top-ten-item',
       ghostClass: 'tbr-ghost',
@@ -3083,6 +3226,7 @@ function renderTopTen() {
 
 // Reads the new order from the DOM, updates local data, and saves to the sheet.
 function saveTopTenOrder() {
+  if (!isOwner) return;
   const list = document.getElementById('top-ten-list');
   const items = [...list.querySelectorAll('.top-ten-item')];
   const titles = items.map(el => el.dataset.title);
