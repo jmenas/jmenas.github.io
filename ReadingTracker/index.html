@@ -976,6 +976,57 @@
     @keyframes streak-flicker { from { transform: scale(1) rotate(-2deg); } to { transform: scale(1.07) rotate(2deg); } }
     @media (prefers-reduced-motion: reduce) { .streak-flame { animation: none; } }
 
+    /* ── My Top 50 modal ──────────────────────────────────────── */
+    .top50-btn-row { margin-top: .9rem; }
+    .t50-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    .t50-box {
+      background: var(--surface); border: 1px solid #6b5230; border-radius: var(--radius);
+      width: 100%; max-width: 780px; max-height: 92vh; display: flex; flex-direction: column;
+      box-shadow: var(--shadow), 0 0 40px rgba(255,120,30,.08);
+    }
+    .t50-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: 1rem 1.25rem .6rem; }
+    .t50-head h2 { font-family: 'Skranji', serif; color: #ffd27a; font-size: 1.3rem; text-shadow: 0 0 12px rgba(255,120,30,.4); }
+    .t50-head small { color: var(--muted); font-size: .78rem; margin-left: .5rem; font-family: inherit; text-shadow: none; }
+    .t50-caption {
+      margin: 0 1.25rem .7rem; padding: .55rem .8rem; min-height: 2.5rem; display: flex; align-items: center;
+      background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; color: #e8d5a3; font-size: .85rem;
+    }
+    .t50-body { overflow-y: auto; padding: 0 1.25rem 1.25rem; }
+    .t50-legend { font-size: .76rem; color: var(--muted); margin-bottom: .6rem; }
+    .t50-legend i { display: inline-block; width: .7rem; height: .7rem; border: 1px solid #c4a55a; border-radius: 2px; vertical-align: -1px; margin-right: .25rem; }
+    .t50-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: .55rem; }
+    .t50-item {
+      position: relative; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; background: var(--surface2);
+      border: 1px solid var(--border); cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    }
+    .t50-item:active { cursor: grabbing; }
+    .t50-item img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; -webkit-user-drag: none; }
+    .t50-item.top10 { border-color: #c4a55a; box-shadow: 0 0 10px rgba(245,200,66,.28); }
+    .t50-num {
+      position: absolute; left: 3px; top: 3px; min-width: 1.4rem; height: 1.4rem; padding: 0 .3rem; pointer-events: none;
+      display: flex; align-items: center; justify-content: center; border-radius: 99px;
+      background: rgba(15,17,23,.88); border: 1px solid var(--border); color: var(--muted);
+      font-family: 'Skranji', serif; font-size: .74rem;
+    }
+    .t50-item.top10 .t50-num { border-color: #c4a55a; color: #e8d5a3; }
+    .t50-x {
+      position: absolute; right: 2px; top: 2px; width: 22px; height: 22px; padding: 0; border: none; border-radius: 99px;
+      background: rgba(15,17,23,.88); color: #f7a06a; cursor: pointer; font-size: .68rem; line-height: 1;
+    }
+    .t50-x:hover { background: #7a1f1f; color: #fff; }
+    .t50-empty { text-align: center; color: var(--muted); padding: 1.5rem .5rem; font-size: .9rem; }
+    .t50-add { margin-top: 1.25rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+    .t50-add-panel { margin-top: .75rem; }
+    .t50-add-panel input[type=search] { width: 100%; }
+    .t50-add-list { margin-top: .6rem; display: flex; flex-direction: column; gap: .4rem; }
+    .t50-row { display: flex; align-items: center; gap: .7rem; padding: .4rem .5rem; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; }
+    .t50-row img { width: 32px; height: 48px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
+    .t50-row-txt { flex: 1; min-width: 0; }
+    .t50-row-title { font-size: .88rem; color: var(--text); overflow-wrap: anywhere; }
+    .t50-row-author { font-size: .75rem; color: var(--muted); }
+    .t50-note { font-size: .78rem; color: var(--muted); padding: .2rem .1rem; }
+    body.viewer .t50-item { cursor: default; }
+
     /* ── Viewer (read-only) mode: friends and family see the app without editing tools ── */
     body.viewer .owner-only { display: none !important; }
     body.viewer #add-book-btn { display: none !important; }
@@ -1350,6 +1401,7 @@
         <p class="section-title">My Top Ten</p>
         <p class="tbr-hint owner-only">Drag books to rank them — it saves to your sheet automatically. Click a book to edit it.</p>
         <div class="top-ten-list" id="top-ten-list"></div>
+        <div class="top50-btn-row"><button type="button" class="btn" id="top50-btn" onclick="openTop50()">📜 My Top 50</button></div>
       </div>
 
       <!-- Currently Reading -->
@@ -1482,6 +1534,29 @@
 
 </main>
 
+<!-- ── My Top 50 Modal ───────────────────────────────────────── -->
+<div id="top50-modal" class="t50-overlay" style="display:none" onclick="if(event.target===this)closeTop50()">
+  <div class="t50-box" role="dialog" aria-modal="true" aria-labelledby="t50-title">
+    <div class="t50-head">
+      <h2 id="t50-title">My Top 50<small id="t50-count"></small></h2>
+      <button type="button" class="btn" onclick="closeTop50()" style="padding:.3rem .7rem" aria-label="Close">✕</button>
+    </div>
+    <div class="t50-caption" id="t50-caption" aria-live="polite"></div>
+    <div class="t50-body">
+      <div class="t50-legend"><i></i>Gold-framed books are your Top Ten on the Home tab.<span class="owner-only"> Drag to reorder, ✕ to remove.</span></div>
+      <div class="t50-grid" id="t50-grid"></div>
+      <div class="t50-empty" id="t50-empty" style="display:none"></div>
+      <div class="t50-add owner-only">
+        <button type="button" class="btn" id="t50-add-toggle" onclick="toggleTop50Add()">＋ Add books</button>
+        <div class="t50-add-panel" id="t50-add-panel" style="display:none">
+          <input type="search" id="t50-search" placeholder="Search your read books by title or author…" autocomplete="off" oninput="onTop50Search(this.value)" />
+          <div class="t50-add-list" id="t50-add-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ── Add / Edit Book Modal ────────────────────────────────── -->
 <div id="book-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:200; align-items:center; justify-content:center; padding:1rem;" onclick="if(event.target===this)closeModal()">
   <div style="background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); width:100%; max-width:520px; max-height:90vh; overflow-y:auto; padding:1.5rem; box-shadow:var(--shadow);">
@@ -1537,8 +1612,8 @@
           <input id="f-series-order" type="number" min="0" step="0.5" placeholder="e.g. 1" />
         </div>
         <div class="config-field">
-          <label>My Top Ten Rank</label>
-          <input id="f-topten" type="number" min="1" max="10" step="1" placeholder="1–10 (blank = none)" />
+          <label>My Top 50 Rank</label>
+          <input id="f-topten" type="number" min="1" max="50" step="1" placeholder="1–50 (blank = none)" />
         </div>
         <div class="config-field" style="grid-column:span 2">
           <label>Cover Image</label>
@@ -2888,11 +2963,11 @@ function runYirEmbers(host) {
 // ─────────────────────────────────────────────────────────────────
 // My Top Ten: set a book's rank and shift the other books to match
 // ─────────────────────────────────────────────────────────────────
-const TOP_TEN_SIZE = 10;
+const TOP_RANK_MAX = 50;    // the ranking holds up to 50 books; Home shows the first 10
 
-// Works out the new Top Ten after `newRank` (1–10, or null for "not in the list")
+// Works out the new Top 50 after `newRank` (1–50, or null for "not in the list")
 // is applied to the book being saved. Books at or below that rank move down one
-// place; a book pushed past #10 drops off the list; leaving the list closes the gap.
+// place; a book pushed past #50 drops off the list; leaving the list closes the gap.
 //   books     – all books (as parsed from the sheet)
 //   prevBook  – the book being edited (null when adding)
 // Returns { changed, editedRank, titles }:
@@ -2916,7 +2991,7 @@ function planTopTen(books, prevBook, newTitle, newRank) {
     titles.splice(at, 0, newTitle);
     editedRank = at + 1;
   }
-  return { changed: true, editedRank, titles: titles.slice(0, TOP_TEN_SIZE) };
+  return { changed: true, editedRank, titles: [...new Set(titles)].slice(0, TOP_RANK_MAX) };
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -3169,8 +3244,8 @@ async function submitBookForm(e) {
   let newRank = null;
   if (rankText !== '') {
     newRank = Number(rankText);
-    if (!Number.isInteger(newRank) || newRank < 1 || newRank > TOP_TEN_SIZE) {
-      errEl.textContent = `⚠ My Top Ten Rank must be a whole number from 1 to ${TOP_TEN_SIZE}, or left blank.`;
+    if (!Number.isInteger(newRank) || newRank < 1 || newRank > TOP_RANK_MAX) {
+      errEl.textContent = `⚠ My Top 50 Rank must be a whole number from 1 to ${TOP_RANK_MAX}, or left blank.`;
       errEl.style.display = 'block';
       return;
     }
@@ -3309,6 +3384,7 @@ function renderAll() {
   renderCurrentlyReading();
   renderUpNext();
   renderTopTen();
+  renderTop50IfOpen();
   renderAchievements();
 }
 
@@ -3609,20 +3685,36 @@ function saveTbrOrder() {
 
 let topTenSortable = null;
 let topTenSaveChain = Promise.resolve();
+const HOME_TOP_COUNT = 10;          // how many ranked books the Home tab shows
 const topTenRankClass = r => r === 1 ? 'gold' : r === 2 ? 'silver' : r === 3 ? 'bronze' : '';
+
+// Every ranked book, best first (one row per title, so re-reads don't appear twice)
+function getRankedBooks() {
+  const seen = new Set();
+  return allBooks
+    .map((b, i) => ({ b, i }))
+    .filter(x => x.b.topTen !== null && !isNaN(x.b.topTen))
+    .sort((x, y) => x.b.topTen - y.b.topTen || x.i - y.i)
+    .map(x => x.b)
+    .filter(b => !seen.has(b.title) && seen.add(b.title));
+}
 
 function renderTopTen() {
   const section = document.getElementById('top-ten-section');
   if (topTenSortable) { topTenSortable.destroy(); topTenSortable = null; }
-  const books = allBooks
-    .filter(b => b.topTen !== null && !isNaN(b.topTen))
-    .sort((a, b) => a.topTen - b.topTen)
-    .slice(0, 10);
+  const books = getRankedBooks().slice(0, HOME_TOP_COUNT);
 
-  if (!books.length) { section.style.display = 'none'; return; }
+  // The owner always gets the section (to reach the Top 50); visitors only when there is something to see
+  if (!books.length && !isOwner) { section.style.display = 'none'; return; }
   section.style.display = '';
+  document.getElementById('top50-btn').textContent = isOwner ? '📜 View & edit my Top 50' : '📜 View my Top 50';
 
   const list = document.getElementById('top-ten-list');
+  if (!books.length) {
+    list.innerHTML = '<div class="t50-empty">No ranked books yet. Open your Top 50 to add some.</div>';
+    list.onclick = null;
+    return;
+  }
   list.innerHTML = books.map(b => {
     const coverHtml = `<img class="top-ten-cover" src="${coverPath(b.coverUrl)}" alt="${esc(b.title)} cover" loading="lazy" onerror="this.src='${DEFAULT_COVER}'">`;
 
@@ -3667,45 +3759,204 @@ function renderTopTen() {
   }
 }
 
-// Reads the new order from the DOM, updates local data, and saves to the sheet.
+// Saves the complete ranking (titles in order, #1 first, up to 50) to the sheet.
+// Local data updates immediately; if the save fails it rolls back.
+//   rerender: false when the caller has already updated the screen itself (after a drag)
+function saveTopRanking(titles, { rerender = true } = {}) {
+  if (!isOwner) return;
+  titles = [...new Set(titles)].slice(0, TOP_RANK_MAX);
+  const previous = new Map(allBooks.map(b => [b, b.topTen]));
+  const pos = new Map(titles.map((t, i) => [t, i + 1]));
+  allBooks.forEach(b => { b.topTen = pos.has(b.title) ? pos.get(b.title) : null; });
+  if (rerender) { renderTopTen(); renderTop50IfOpen(); }
+
+  // Demo mode / no sheet connected: keep the order for this session only
+  if (!document.getElementById('sheet-url').value.trim()) return;
+
+  setSyncStatus('loading', 'Saving Top 50…');
+  // Chain saves so rapid changes are written to the sheet in order
+  topTenSaveChain = topTenSaveChain
+    .then(() => postToSheet({ action: 'reorder', column: 'Top Ten', titles, clearOthers: true }))
+    .then(() => {
+      clearError();
+      setSyncStatus('synced', `Top 50 saved · ${new Date().toLocaleTimeString()}`);
+    })
+    .catch(err => {
+      previous.forEach((val, b) => { b.topTen = val; });
+      renderTopTen();
+      renderTop50IfOpen();
+      setSyncStatus('error', 'Save failed');
+      showError(`Could not save Top 50 order: ${err.message}`);
+    });
+}
+
+// Home-tab drag: reorder the ten shown, and leave #11–50 exactly as they are
 function saveTopTenOrder() {
   if (!isOwner) return;
   const list = document.getElementById('top-ten-list');
   const items = [...list.querySelectorAll('.top-ten-item')];
-  const titles = items.map(el => el.dataset.title);
-
-  // Remember old values so we can roll back if the save fails
-  const previous = new Map(allBooks.map(b => [b, b.topTen]));
-
-  // Apply locally right away and refresh the rank numbers and gold/silver/bronze colours
-  titles.forEach((t, i) => {
-    const b = allBooks.find(x => x.topTen !== null && !isNaN(x.topTen) && x.title === t);
-    if (b) b.topTen = i + 1;
-  });
+  const shown = items.map(el => el.dataset.title);
+  const beyond = getRankedBooks().slice(shown.length).map(b => b.title);
+  saveTopRanking([...shown, ...beyond], { rerender: false });
   items.forEach((el, i) => {
     const rank = el.querySelector('.top-ten-rank');
     rank.textContent = i + 1;
     rank.className = 'top-ten-rank ' + topTenRankClass(i + 1);
   });
-
-  // Demo mode / no sheet connected: keep the order for this session only
-  if (!document.getElementById('sheet-url').value.trim()) return;
-
-  setSyncStatus('loading', 'Saving Top Ten…');
-  // Chain saves so rapid drags are written to the sheet in order
-  topTenSaveChain = topTenSaveChain
-    .then(() => postToSheet({ action: 'reorder', column: 'Top Ten', titles, clearOthers: true }))
-    .then(() => {
-      clearError();
-      setSyncStatus('synced', `Top Ten saved · ${new Date().toLocaleTimeString()}`);
-    })
-    .catch(err => {
-      previous.forEach((val, b) => { b.topTen = val; });
-      renderTopTen();
-      setSyncStatus('error', 'Save failed');
-      showError(`Could not save Top Ten order: ${err.message}`);
-    });
 }
+
+// ─────────────────────────────────────────────────────────────────
+// My Top 50 modal
+// ─────────────────────────────────────────────────────────────────
+let t50Open = false, t50Sortable = null, t50AddOpen = false, t50Query = '';
+const T50_ADD_CAP = 30;                 // search results shown at once
+
+function setTop50Caption(text) {
+  const el = document.getElementById('t50-caption');
+  if (el) el.textContent = text;
+}
+const t50DefaultCaption = () => isOwner
+  ? 'Drag to reorder. Tap a book to see its title and author.'
+  : 'Tap a book to see its title and author.';
+
+function openTop50() {
+  t50Open = true; t50AddOpen = false; t50Query = '';
+  document.getElementById('top50-modal').style.display = 'flex';
+  document.body.style.overflow = 'hidden';           // keep the page still while dragging
+  document.getElementById('t50-search').value = '';
+  setTop50Caption(t50DefaultCaption());
+  renderTop50();
+}
+
+function closeTop50() {
+  t50Open = false;
+  if (t50Sortable) { t50Sortable.destroy(); t50Sortable = null; }
+  document.getElementById('top50-modal').style.display = 'none';
+  document.body.style.overflow = '';
+}
+
+function renderTop50IfOpen() { if (t50Open) renderTop50(); }
+
+function renderTop50() {
+  const grid = document.getElementById('t50-grid');
+  if (t50Sortable) { t50Sortable.destroy(); t50Sortable = null; }
+  const ranked = getRankedBooks().slice(0, TOP_RANK_MAX);
+
+  document.getElementById('t50-count').textContent = ranked.length ? `${ranked.length} ranked` : '';
+  const empty = document.getElementById('t50-empty');
+  empty.style.display = ranked.length ? 'none' : '';
+  empty.textContent = isOwner
+    ? 'No books ranked yet. Use ＋ Add books below, or type a rank when you edit a book.'
+    : 'No books ranked yet.';
+
+  grid.innerHTML = ranked.map((b, i) => `
+    <div class="t50-item${i < HOME_TOP_COUNT ? ' top10' : ''}" data-title="${esc(b.title)}" data-author="${esc(b.author)}">
+      <span class="t50-num">${i + 1}</span>
+      <img src="${coverPath(b.coverUrl)}" alt="${esc(b.title)} cover" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'">
+      <button type="button" class="t50-x owner-only" data-t50="remove" aria-label="Remove ${esc(b.title)} from the Top 50">✕</button>
+    </div>`).join('');
+
+  const info = item => {
+    const n = [...grid.children].indexOf(item) + 1;
+    setTop50Caption(`#${n} · ${item.dataset.title} — ${item.dataset.author}`);
+  };
+  grid.onmouseover = e => { const it = e.target.closest('.t50-item'); if (it) info(it); };
+  grid.onclick = e => {
+    const x = e.target.closest('[data-t50="remove"]');
+    if (x) {
+      if (!isOwner) return;
+      const title = x.closest('.t50-item').dataset.title;
+      saveTopRanking(getRankedBooks().map(b => b.title).filter(t => t !== title));
+      setTop50Caption(`Removed “${title}” from your Top 50.`);
+      return;
+    }
+    const it = e.target.closest('.t50-item');
+    if (it) info(it);
+  };
+
+  if (typeof Sortable !== 'undefined' && ranked.length) {
+    t50Sortable = Sortable.create(grid, {
+      disabled: !isOwner,
+      draggable: '.t50-item',
+      animation: 150,
+      ghostClass: 'tbr-ghost',
+      chosenClass: 'tbr-chosen',
+      filter: '.t50-x',              // the ✕ is a button, not a drag handle
+      preventOnFilter: false,
+      delay: 180,                    // press-and-hold on touch screens so scrolling still works
+      delayOnTouchOnly: true,
+      touchStartThreshold: 6,
+      onEnd: evt => {
+        if (evt.oldIndex === evt.newIndex) return;
+        const items = [...grid.querySelectorAll('.t50-item')];
+        saveTopRanking(items.map(el => el.dataset.title), { rerender: false });
+        items.forEach((el, i) => {   // renumber and re-frame the Top Ten in place
+          el.querySelector('.t50-num').textContent = i + 1;
+          el.classList.toggle('top10', i < HOME_TOP_COUNT);
+        });
+        renderTopTen();              // the Home list follows along
+        setTop50Caption(`Moved “${evt.item.dataset.title}” to #${evt.newIndex + 1}.`);
+      },
+    });
+  }
+  renderTop50Add();
+}
+
+// ── Add books: read books that are not ranked yet ──
+function toggleTop50Add() {
+  t50AddOpen = !t50AddOpen;
+  document.getElementById('t50-add-panel').style.display = t50AddOpen ? '' : 'none';
+  document.getElementById('t50-add-toggle').textContent = t50AddOpen ? '− Hide add books' : '＋ Add books';
+  if (t50AddOpen) { renderTop50Add(); document.getElementById('t50-search').focus(); }
+}
+
+function onTop50Search(v) { t50Query = v; renderTop50Add(); }
+
+function renderTop50Add() {
+  const list = document.getElementById('t50-add-list');
+  if (!list) return;
+  document.getElementById('t50-add-panel').style.display = t50AddOpen ? '' : 'none';
+  document.getElementById('t50-add-toggle').textContent = t50AddOpen ? '− Hide add books' : '＋ Add books';
+  if (!t50AddOpen) return;
+
+  const rankedTitles = new Set(getRankedBooks().map(b => b.title));
+  const full = rankedTitles.size >= TOP_RANK_MAX;
+  const q = t50Query.trim().toLowerCase();
+  const seen = new Set();
+  const cands = allBooks
+    .filter(b => b.status === 'Read' && !rankedTitles.has(b.title))
+    .sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0) || a.title.localeCompare(b.title))
+    .filter(b => !seen.has(b.title) && seen.add(b.title))
+    .filter(b => !q || b.title.toLowerCase().includes(q) || String(b.author || '').toLowerCase().includes(q));
+
+  const shown = cands.slice(0, T50_ADD_CAP);
+  let html = full ? '<div class="t50-note">Your Top 50 is full. Remove a book with ✕ to make room.</div>' : '';
+  if (!cands.length) html += `<div class="t50-note">${q ? 'No unranked read books match that search.' : 'Every book you have read is already ranked. 🎉'}</div>`;
+  html += shown.map(b => `
+    <div class="t50-row">
+      <img src="${coverPath(b.coverUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'">
+      <div class="t50-row-txt"><div class="t50-row-title">${esc(b.title)}</div><div class="t50-row-author">${esc(b.author)}</div></div>
+      <button type="button" class="btn" data-t50="add" data-title="${esc(b.title)}" ${full ? 'disabled' : ''} aria-label="Add ${esc(b.title)} to the Top 50">＋</button>
+    </div>`).join('');
+  if (cands.length > shown.length) html += `<div class="t50-note">Showing ${shown.length} of ${cands.length}. Type to narrow the list.</div>`;
+  list.innerHTML = html;
+  list.onclick = e => {
+    const btn = e.target.closest('[data-t50="add"]');
+    if (btn && !btn.disabled) addToTop50(btn.dataset.title);
+  };
+}
+
+function addToTop50(title) {
+  if (!isOwner) return;
+  const titles = getRankedBooks().map(b => b.title);
+  if (titles.length >= TOP_RANK_MAX) { setTop50Caption('Your Top 50 is full. Remove a book first.'); return; }
+  if (titles.includes(title)) return;
+  titles.push(title);
+  saveTopRanking(titles);
+  setTop50Caption(`Added “${title}” as #${titles.length}. Drag it into place.`);
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && t50Open) closeTop50(); });
 
 // Renders a cover img for a book card, always using the local covers folder.
 function bookCardCover(b) {
