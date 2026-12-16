@@ -1027,6 +1027,18 @@
     .t50-note { font-size: .78rem; color: var(--muted); padding: .2rem .1rem; }
     body.viewer .t50-item { cursor: default; }
 
+    /* ── Re-read badges ───────────────────────────────────────── */
+    .reread-badge {
+      display: inline-block; margin-left: .35rem; padding: 0 .38rem; border-radius: 99px; vertical-align: middle;
+      font-size: .72rem; line-height: 1.35; font-weight: 600; color: #ffb35a;
+      background: rgba(255,154,42,.15); border: 1px solid rgba(255,154,42,.45);
+    }
+    .yir-cover .rr {
+      position: absolute; left: 3px; bottom: 3px; font-size: .75rem; line-height: 1; padding: .15rem .32rem; border-radius: 99px;
+      color: #ffb35a; background: rgba(15,17,23,.85); border: 1px solid rgba(255,154,42,.5);
+    }
+    .yir-reread { text-align: center; color: #ffb35a; font-size: .85rem; margin: -.8rem 0 1.2rem; }
+
     /* ── Viewer (read-only) mode: friends and family see the app without editing tools ── */
     body.viewer .owner-only { display: none !important; }
     body.viewer #add-book-btn { display: none !important; }
@@ -1340,6 +1352,7 @@
       </div>
     </div>
     <p class="help-text" id="github-token-status" style="margin-top:.5rem"></p>
+    <p class="help-text" id="id-notice" style="margin-top:.5rem"></p>
     <p class="help-text">
       <strong>Connected via Google Apps Script.</strong>
       Paste your Web App URL above (Extensions → Apps Script → Deploy → Web App).<br><br>
@@ -1631,6 +1644,7 @@
       </div>
       <div id="modal-error" style="display:none; color:var(--accent2); font-size:.82rem; margin-top:.75rem;"></div>
       <div style="display:flex; gap:.75rem; justify-content:flex-end; margin-top:1.25rem;">
+        <button type="button" class="btn" id="read-again-btn" onclick="readAgain()" style="display:none; margin-right:auto">📖 Read again</button>
         <button type="button" class="btn" onclick="closeModal()">Cancel</button>
         <button type="submit" class="btn btn-accent" id="modal-submit-btn">Add Book</button>
       </div>
@@ -1646,6 +1660,7 @@ let allBooks = [];
 let readingDays = new Set();      // 'yyyy-MM-dd' strings: every day marked as read
 let readingLogReady = false;      // false until the sheet's log has loaded
 let readingLogError = '';
+let sheetHasIds = false;          // true once the sheet has Row ID and Book ID columns
 let ownerKey = '';                // your passkey, saved only in this browser. Blank = view-only visitor.
 try { ownerKey = localStorage.getItem('biblio-owner-key') || ''; } catch (e) {}
 let isOwner = !!ownerKey;         // assumed true until the script says otherwise
@@ -2126,6 +2141,9 @@ async function fetchData() {
     const books = parseJSON(json.data);
     if (books.length === 0) throw new Error('No data rows found. Check your sheet has a header row and at least one book.');
     allBooks = books;
+    sheetHasIds = Array.isArray(json.data) && json.data.length > 0 &&
+      Object.keys(json.data[0]).some(k => k.trim().toLowerCase() === 'row id') &&
+      Object.keys(json.data[0]).some(k => k.trim().toLowerCase() === 'book id');
     readingLogReady = Array.isArray(json.log);
     readingLogError = json.logError || '';
     readingDays = new Set(readingLogReady ? json.log.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(String(k))) : []);
@@ -2186,8 +2204,76 @@ function parseJSON(rows) {
       series:      get('series')         || '',
       seriesOrder: isNaN(seriesOrderRaw) ? null : seriesOrderRaw,
       tbrOrder:    isNaN(tbrOrderRaw)    ? null : tbrOrderRaw,
+      rowId:       get('row id'),
+      bookId:      get('book id'),
     };
   }).filter(Boolean);
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Book identity. A Book ID is shared by every reading of the same book; a Row ID is unique to
+// one row of the sheet. Until the IDs are filled in (see setupBookIds in the Apps Script),
+// title + author stands in for the Book ID, so everything keeps working.
+// ─────────────────────────────────────────────────────────────────
+const normText = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+function bookKey(b) { return b.bookId || `t:${normText(b.title)}|${normText(b.author)}`; }
+const hasRealKey = k => !String(k).startsWith('t:');
+const editRef = b => b.rowId || b.title;                      // what identifies a row when you click it
+function findBookByRef(ref) {
+  return allBooks.find(b => b.rowId && b.rowId === ref) || allBooks.find(b => b.title === ref);
+}
+// The best (lowest) Top 50 rank held by any reading of this book
+function bookRank(b) {
+  const k = bookKey(b);
+  const ranks = allBooks.filter(x => bookKey(x) === k && x.topTen !== null && !isNaN(x.topTen)).map(x => x.topTen);
+  return ranks.length ? Math.min(...ranks) : null;
+}
+function genId(prefix) {
+  const hex = (window.crypto && crypto.randomUUID)
+    ? crypto.randomUUID().replace(/-/g, '')
+    : Array.from({ length: 10 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+  return `${prefix}_${hex.slice(0, 10)}`;
+}
+
+// A reading is a "re-read" when the same book was already read before it. The earliest finished
+// reading is the original (an undated one counts as the oldest); every other reading of the
+// book, finished or in progress, is a re-read. A book that was never finished has none.
+function computeRereads(books) {
+  const groups = new Map();
+  books.forEach((b, i) => {
+    const k = bookKey(b);
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push({ b, i });
+  });
+  const out = new Set();
+  groups.forEach(rows => {
+    if (rows.length < 2) return;
+    const reads = rows.filter(x => x.b.status === 'Read').sort((x, y) => {
+      const dx = x.b.date ? x.b.date.getTime() : -Infinity, dy = y.b.date ? y.b.date.getTime() : -Infinity;
+      return dx === dy ? x.i - y.i : (dx < dy ? -1 : 1);
+    });
+    if (!reads.length) return;
+    rows.forEach(x => { if (x.b !== reads[0].b) out.add(x.b); });
+  });
+  return out;
+}
+let rereadSet = new Set();
+const isReread = b => rereadSet.has(b);
+const rereadTag = b => isReread(b) ? ' <span class="reread-badge" title="Re-read">↻</span>' : '';
+
+// Settings-panel note about the ID columns
+function updateIdNotice() {
+  const el = document.getElementById('id-notice');
+  if (!el) return;
+  if (!allBooks.length) { el.textContent = ''; return; }
+  if (!sheetHasIds) {
+    el.innerHTML = '⚠ Your sheet has no <b>Row ID</b> / <b>Book ID</b> columns yet. Run <code>setupBookIds</code> in Apps Script to turn on re-read tracking.';
+    return;
+  }
+  const missing = allBooks.filter(b => !b.rowId || !b.bookId).length;
+  el.textContent = missing
+    ? `⚠ ${missing} book ${missing === 1 ? 'row still needs' : 'rows still need'} IDs. They fill in when you edit the sheet, or run setupBookIds.`
+    : '✅ Every book row has its Row ID and Book ID.';
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -2625,6 +2711,9 @@ function computeYearReview(books, year, now, days) {
     totalBooks: read.length,
     totalPages: read.reduce((t, b) => t + (b.pages || 0), 0),
   };
+  const rereads = computeRereads(books);
+  r.reReads = read.filter(b => rereads.has(b)).length;      // readings that were re-reads of an earlier read
+  r.newBooks = r.totalBooks - r.reReads;
 
   // vs last year (for a year in progress: vs the same point last year)
   const prevAll = readAll.filter(b => b.date.getFullYear() === year - 1);
@@ -2709,7 +2798,7 @@ function yirTile({ icon, cover, label, val, sub }) {
     ? `<img class="thumb" src="${coverPath(cover.coverUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'">`
     : `<div class="ico">${icon}</div>`;
   return `
-    <div class="yir-tile${cover ? ' yir-open' : ''}"${cover ? ` data-title="${esc(cover.title)}"` : ''}>
+    <div class="yir-tile${cover ? ' yir-open' : ''}"${cover ? ` data-ref="${esc(editRef(cover))}"` : ''}>
       ${lead}
       <div class="yir-tile-txt">
         <div class="lbl">${label}</div>
@@ -2774,9 +2863,10 @@ function renderYearInReview() {
       </div>
       <div class="yir-wall">
         ${shown.map(b => `
-          <div class="yir-cover${b.rating >= 5 ? ' five' : ''}" data-title="${esc(b.title)}" title="${esc(b.title)} — ${esc(b.author)}">
+          <div class="yir-cover${b.rating >= 5 ? ' five' : ''}" data-ref="${esc(editRef(b))}" title="${esc(b.title)} — ${esc(b.author)}${isReread(b) ? ' (re-read)' : ''}">
             <img src="${coverPath(b.coverUrl)}" alt="${esc(b.title)} cover" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'">
             ${b.rating >= 5 ? '<span class="star">★</span>' : ''}
+            ${isReread(b) ? '<span class="rr" title="Re-read">↻</span>' : ''}
           </div>`).join('')}
       </div>` : '';
   const moreBtn = r.totalBooks > YIR_WALL_CAP
@@ -2808,6 +2898,7 @@ function renderYearInReview() {
         <div class="yir-bignum">${yirCount(r.totalPages)}<small>${yirPlural(r.totalPages, 'page', 'pages')} devoured</small></div>
       </div>
       <div class="yir-compare">${compare}</div>
+      ${r.reReads ? `<div class="yir-reread">↻ ${r.reReads} of these ${yirPlural(r.reReads, 'was a re-read', 'were re-reads')} · ${r.newBooks} new ${yirPlural(r.newBooks, 'book', 'books')}</div>` : ''}
       ${tiles.length ? `<div class="yir-tiles">${tiles.join('')}</div>` : ''}`
     : `<div class="yir-empty">No books finished in ${year} yet. The saga is just beginning! ⚔️</div>`}
     ${streakHtml}
@@ -2831,8 +2922,8 @@ function renderYearInReview() {
       else if (a === 'replay') playYearInReviewIntro();
       return;
     }
-    const open = e.target.closest('[data-title]');
-    if (open) openEditModal(open.dataset.title);   // (does nothing for read-only visitors)
+    const open = e.target.closest('[data-ref]');
+    if (open) openEditModal(open.dataset.ref);   // (does nothing for read-only visitors)
   };
 }
 
@@ -2968,30 +3059,38 @@ const TOP_RANK_MAX = 50;    // the ranking holds up to 50 books; Home shows the 
 // Works out the new Top 50 after `newRank` (1–50, or null for "not in the list")
 // is applied to the book being saved. Books at or below that rank move down one
 // place; a book pushed past #50 drops off the list; leaving the list closes the gap.
-//   books     – all books (as parsed from the sheet)
-//   prevBook  – the book being edited (null when adding)
-// Returns { changed, editedRank, titles }:
+// Books are identified by key (their Book ID, or title + author before IDs exist), so
+// every reading of a book counts as one entry.
+//   books    – all books (as parsed from the sheet)
+//   oldKey   – the edited book's key before this save (null when adding a new book)
+//   newKey   – the key it will have after saving
+// Returns { changed, editedRank, keys }:
 //   changed    – false when the rank wasn't touched (nothing else needs updating)
 //   editedRank – the saved book's final rank, or null
-//   titles     – full Top Ten in order (index 0 = #1), using the saved book's new title
-function planTopTen(books, prevBook, newTitle, newRank) {
-  const origRank = prevBook ? (prevBook.topTen ?? null) : null;
-  if (newRank === origRank) return { changed: false, editedRank: origRank, titles: null };
+//   keys       – the full Top 50 in order (index 0 = #1)
+function planTopTen(books, oldKey, newKey, newRank) {
+  const valid = b => b.topTen !== null && !isNaN(b.topTen);
+  const rankOf = k => {
+    const rs = books.filter(b => bookKey(b) === k && valid(b)).map(b => b.topTen);
+    return rs.length ? Math.min(...rs) : null;
+  };
+  const origRank = rankOf(oldKey || newKey);
+  // Unchanged: same rank, or a new row for a book with the rank field left blank (adding another
+  // reading of a ranked book must not take it out of your ranking)
+  if (newRank === origRank || (oldKey === null && newRank === null)) {
+    return { changed: false, editedRank: origRank, keys: null };
+  }
 
-  const ranked = books
-    .map((b, i) => ({ b, i }))
-    .filter(x => x.b.topTen !== null && !isNaN(x.b.topTen))
-    .sort((x, y) => x.b.topTen - y.b.topTen || x.i - y.i)
-    .map(x => x.b);
-
-  const titles = ranked.filter(b => b !== prevBook).map(b => b.title);
+  const ranked = books.map((b, i) => ({ b, i })).filter(x => valid(x.b))
+    .sort((x, y) => x.b.topTen - y.b.topTen || x.i - y.i).map(x => x.b);
+  const keys = [...new Set(ranked.map(bookKey))].filter(k => k !== oldKey && k !== newKey);
   let editedRank = null;
   if (newRank !== null) {
-    const at = Math.min(newRank - 1, titles.length);   // never leave a gap in the list
-    titles.splice(at, 0, newTitle);
+    const at = Math.min(newRank - 1, keys.length);   // never leave a gap in the list
+    keys.splice(at, 0, newKey);
     editedRank = at + 1;
   }
-  return { changed: true, editedRank, titles: [...new Set(titles)].slice(0, TOP_RANK_MAX) };
+  return { changed: true, editedRank, keys: keys.slice(0, TOP_RANK_MAX) };
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -3187,12 +3286,13 @@ async function playConquestAnimation({ title = '', cover = DEFAULT_COVER, banner
 }
 
 let modalMode = 'add'; // 'add' | 'edit'
-let editingTitle = null;
+let editingBook = null;     // the sheet row being edited
 
 function openAddModal() {
   if (!isOwner) return;
   modalMode = 'add';
-  editingTitle = null;
+  editingBook = null;
+  document.getElementById('read-again-btn').style.display = 'none';
   document.getElementById('modal-title').textContent = 'Add Book';
   document.getElementById('modal-submit-btn').textContent = 'Add Book';
   document.getElementById('book-form').reset();
@@ -3201,12 +3301,13 @@ function openAddModal() {
   showModal(true);
 }
 
-function openEditModal(title) {
+function openEditModal(ref) {
   if (!isOwner) return;
-  const b = allBooks.find(book => book.title === title);
+  const b = findBookByRef(ref);        // a Row ID (or, for older rows, a title)
   if (!b) return;
   modalMode = 'edit';
-  editingTitle = title;
+  editingBook = b;
+  document.getElementById('read-again-btn').style.display = b.status === 'Read' ? '' : 'none';
   document.getElementById('modal-title').textContent = 'Edit Book';
   document.getElementById('modal-submit-btn').textContent = 'Save Changes';
   document.getElementById('modal-error').style.display = 'none';
@@ -3222,7 +3323,7 @@ function openEditModal(title) {
   resetCoverUI(b.coverUrl ? b.coverUrl.replace(/^covers\//, '') : '');
   document.getElementById('f-series').value       = b.series || '';
   document.getElementById('f-series-order').value = b.seriesOrder ?? '';
-  document.getElementById('f-topten').value       = b.topTen ?? '';
+  document.getElementById('f-topten').value       = bookRank(b) ?? '';   // the book's rank, whichever reading holds it
   showModal(true);
 }
 
@@ -3288,16 +3389,27 @@ async function submitBookForm(e) {
     'Series':              document.getElementById('f-series').value.trim(),
     'Series Order':        document.getElementById('f-series-order').value.trim(),
     // Preserve the existing TBR position when editing a book
-    'TBR Order':           (modalMode === 'edit' && (allBooks.find(x => x.title === editingTitle)?.tbrOrder ?? null) !== null)
-                             ? String(allBooks.find(x => x.title === editingTitle).tbrOrder) : '',
+    'TBR Order':           (modalMode === 'edit' && editingBook && editingBook.tbrOrder !== null)
+                             ? String(editingBook.tbrOrder) : '',
   };
 
   // Celebrate only when the book *becomes* Read (new as Read, or changed to Read)
-  const prevBook = modalMode === 'edit' ? allBooks.find(x => x.title === editingTitle) : null;
+  const prevBook = modalMode === 'edit' ? editingBook : null;
   const becameRead = row['Status'] === 'Read' && prevBook?.status !== 'Read';
 
-  // Top Ten: this book's own cell, plus (if its rank changed) the whole renumbered list
-  const topTenPlan = planTopTen(allBooks, prevBook, row['Title'], newRank);
+  // IDs for a new row: a Row ID, and a Book ID shared with any earlier reading of the same book
+  if (modalMode === 'add' && sheetHasIds) {
+    const same = allBooks.find(x => normText(x.title) === normText(row['Title']) && normText(x.author) === normText(row['Author']));
+    row['Row ID'] = genId('r');
+    row['Book ID'] = same ? (same.bookId || '') : genId('b');
+  }
+  // The key this book is ranked under (stable once it has a Book ID)
+  const looseKey = bookKey({ bookId: '', title: row['Title'], author: row['Author'] });
+  const oldKey = prevBook ? bookKey(prevBook) : null;
+  const newKey = prevBook ? (prevBook.bookId || looseKey) : (row['Book ID'] || looseKey);
+
+  // Top 50: this book's own cell, plus (if its rank changed) the whole renumbered list
+  const topTenPlan = planTopTen(allBooks, oldKey, newKey, newRank);
   row['Top Ten'] = topTenPlan.editedRank === null ? '' : String(topTenPlan.editedRank);
   let rankingError = null;
 
@@ -3305,13 +3417,13 @@ async function submitBookForm(e) {
     if (modalMode === 'add') {
       await postToSheet({ action: 'append', row });
     } else {
-      await postToSheet({ action: 'update', title: editingTitle, row });
+      await postToSheet({ action: 'update', rowId: prevBook.rowId || '', title: prevBook.title, row });
     }
     closeModal();
     if (becameRead) playConquestAnimation({ title: row['Title'], cover: coverPath(row['Cover']) });
     if (topTenPlan.changed) {
       try {
-        await postToSheet({ action: 'reorder', column: 'Top Ten', titles: topTenPlan.titles, clearOthers: true });
+        await postToSheet(rankingPayload(topTenPlan.keys, { [newKey]: row['Title'] }));
       } catch (err) { rankingError = err; }
     }
     await fetchData(); // refresh from sheet
@@ -3322,6 +3434,37 @@ async function submitBookForm(e) {
   } finally {
     btn.disabled = false;
     btn.textContent = modalMode === 'add' ? 'Add Book' : 'Save Changes';
+  }
+}
+
+// 📖 Read again: adds a new row for another reading of this book, with its details copied over
+async function readAgain() {
+  if (!isOwner || modalMode !== 'edit' || !editingBook) return;
+  const b = editingBook;
+  if (!confirm(`Start another reading of “${b.title}”? A new row will be added with status Reading.`)) return;
+  const btn = document.getElementById('read-again-btn');
+  const errEl = document.getElementById('modal-error');
+  errEl.style.display = 'none';
+  btn.disabled = true;
+  const row = {
+    'Title': b.title, 'Author': b.author,
+    'Genre': b.genre !== 'Uncategorized' ? b.genre : '',
+    'Pages': b.pages || '', 'Publication Year': b.pubYear || '',
+    'Date Read': '', 'Rating': '', 'Status': 'Reading',
+    'Cover': b.coverUrl ? b.coverUrl.replace(/^covers\//, '') : '',
+    'Top Ten': '', 'TBR Order': '',
+    'Series': b.series || '', 'Series Order': b.seriesOrder ?? '',
+  };
+  if (sheetHasIds) { row['Row ID'] = genId('r'); if (b.bookId) row['Book ID'] = b.bookId; }
+  try {
+    await postToSheet({ action: 'append', row });
+    closeModal();
+    await fetchData();
+  } catch (err) {
+    errEl.textContent = '⚠ ' + err.message;
+    errEl.style.display = 'block';
+  } finally {
+    btn.disabled = false;
   }
 }
 
@@ -3366,6 +3509,8 @@ function parseCoverCell(raw) {
 // Render everything
 // ─────────────────────────────────────────────────────────────────
 function renderAll() {
+  rereadSet = computeRereads(allBooks);
+  updateIdNotice();
   showEmptyState(false);
   document.getElementById('app-content').style.display = 'block';
   // Hero is always shown — ensure tabs float over it
@@ -3394,7 +3539,8 @@ function renderAll() {
 // ─────────────────────────────────────────────────────────────────
 function renderStats() {
   const read = allBooks.filter(b => b.status === 'Read');
-  const totalBooks  = read.length;
+  const totalBooks  = read.length;                          // total reads (every reading counts)
+  const uniqueBooks = new Set(read.map(bookKey)).size;     // distinct books
   const totalPages  = read.reduce((s, b) => s + b.pages, 0);
   const rated       = read.filter(b => b.rating > 0);
   const avgRating   = rated.length ? (rated.reduce((s,b)=>s+b.rating,0)/rated.length) : 0;
@@ -3424,15 +3570,15 @@ function renderStats() {
   }
 
   const stats = [
-    { icon:'📗', label:'Books Read',      value: totalBooks,              sub: `${thisYear} this year` },
-    { icon:'📄', label:'Pages Read',      value: totalPages.toLocaleString(), sub: `avg ${avgPages} per book` },
+    { icon:'📗', label:'Books Read',      value: uniqueBooks,             sub: `${totalBooks} total ${totalBooks === 1 ? 'read' : 'reads'} · ${thisYear} this year` },
+    { icon:'📄', label:'Pages Read',      value: totalPages.toLocaleString(), sub: `avg ${avgPages} per read` },
     { icon:'⭐', label:'Avg Rating',      value: avgRating.toFixed(1)+'/5', sub: `${rated.length} rated` },
     { icon:'🎭', label:'Genres',          value: genres,                  sub: `${authors} authors` },
     { icon:'⚡', label:'Reading Pace',    value: pace,                    sub: 'books per month' },
     { icon:'📖', label:'Currently Reading', value: allBooks.filter(b=>b.status==='Reading').length,      sub: '' },
     { icon:'🔖', label:'Want to Read',       value: allBooks.filter(b=>b.status==='Want to Read').length, sub: '' },
     { icon:'⏭',  label:'Up Next',            value: allBooks.filter(b=>b.status==='Up Next').length,      sub: '' },
-    { icon:'🏆', label:'5-Star Books',    value: read.filter(b=>b.rating===5).length, sub: best ? `"${best.title.slice(0,20)}…"` : '' },
+    { icon:'🏆', label:'5-Star Books',    value: new Set(read.filter(b=>b.rating===5).map(bookKey)).size, sub: best ? `"${best.title.slice(0,20)}…"` : '' },
   ];
 
   document.getElementById('stat-grid').innerHTML = stats.map(s => `
@@ -3518,7 +3664,7 @@ function renderTable() {
     <tr>
       <td style="color:var(--muted)">${i+1}</td>
       <td style="padding:0.4rem 0.6rem">${thumbHtml}</td>
-      <td><strong>${esc(b.title)}</strong></td>
+      <td><strong>${esc(b.title)}</strong>${rereadTag(b)}</td>
       <td>${esc(b.author)}</td>
       <td><span class="badge">${esc(b.genre)}</span></td>
       <td>${b.pages || '—'}</td>
@@ -3526,7 +3672,7 @@ function renderTable() {
       <td style="white-space:nowrap">${b.date ? formatDate(b.date) : '—'}</td>
       <td>${b.rating ? renderStars(b.rating) : '—'}</td>
       <td><span class="badge" style="${statusColor(b.status)}">${b.status}</span></td>
-      <td class="owner-only"><button class="btn edit-btn" style="padding:.25rem .6rem;font-size:.75rem" data-title="${esc(b.title)}">✏ Edit</button></td>
+      <td class="owner-only"><button class="btn edit-btn" style="padding:.25rem .6rem;font-size:.75rem" data-ref="${esc(editRef(b))}">✏ Edit</button></td>
     </tr>`;
   }).join('') || `<tr><td colspan="11" style="text-align:center;padding:2rem;color:var(--muted)">No books match your filters.</td></tr>`;
 
@@ -3535,7 +3681,7 @@ function renderTable() {
   // Delegated click handler for edit buttons
   document.getElementById('book-table-body').onclick = e => {
     const btn = e.target.closest('.edit-btn');
-    if (btn) openEditModal(btn.dataset.title);
+    if (btn) openEditModal(btn.dataset.ref);
   };
 }
 
@@ -3569,10 +3715,10 @@ function renderCurrentlyReading() {
   section.style.display = '';
   const grid = document.getElementById('currently-reading-grid');
   grid.innerHTML = books.map(b => `
-    <div class="book-card" style="cursor:pointer" data-title="${esc(b.title)}">
+    <div class="book-card" style="cursor:pointer" data-ref="${esc(editRef(b))}">
       ${bookCardCover(b)}
       <div class="book-card-body">
-        <div class="book-title">${esc(b.title)}</div>
+        <div class="book-title">${esc(b.title)}${rereadTag(b)}</div>
         <div class="book-author">${esc(b.author)}</div>
         ${b.genre ? `<span class="badge">${esc(b.genre)}</span>` : ''}
         ${b.pages ? `<small style="color:var(--muted)">${b.pages} pages</small>` : ''}
@@ -3581,8 +3727,8 @@ function renderCurrentlyReading() {
     </div>
   `).join('');
   grid.onclick = e => {
-    const card = e.target.closest('[data-title]');
-    if (card) openEditModal(card.dataset.title);
+    const card = e.target.closest('[data-ref]');
+    if (card) openEditModal(card.dataset.ref);
   };
 }
 
@@ -3613,11 +3759,11 @@ function renderUpNext() {
   section.style.display = '';
   const grid = document.getElementById('up-next-grid');
   grid.innerHTML = books.map((b, i) => `
-    <div class="book-card tbr-card" data-title="${esc(b.title)}">
+    <div class="book-card tbr-card" data-ref="${esc(editRef(b))}">
       <span class="tbr-num">${i + 1}</span>
       ${bookCardCover(b)}
       <div class="book-card-body">
-        <div class="book-title">${esc(b.title)}</div>
+        <div class="book-title">${esc(b.title)}${rereadTag(b)}</div>
         <div class="book-author">${esc(b.author)}</div>
         ${b.genre ? `<span class="badge">${esc(b.genre)}</span>` : ''}
         ${b.pages ? `<small style="color:var(--muted)">${b.pages} pages</small>` : ''}
@@ -3626,8 +3772,8 @@ function renderUpNext() {
     </div>
   `).join('');
   grid.onclick = e => {
-    const card = e.target.closest('[data-title]');
-    if (card) openEditModal(card.dataset.title);
+    const card = e.target.closest('[data-ref]');
+    if (card) openEditModal(card.dataset.ref);
   };
 
   if (typeof Sortable !== 'undefined') {
@@ -3652,16 +3798,17 @@ function renderUpNext() {
 function saveTbrOrder() {
   if (!isOwner) return;
   const grid = document.getElementById('up-next-grid');
-  const titles = [...grid.querySelectorAll('.tbr-card')].map(el => el.dataset.title);
+  const ordered = [...grid.querySelectorAll('.tbr-card')].map(el => {
+    const ref = el.dataset.ref;
+    return allBooks.find(x => x.status === 'Up Next' && (x.rowId ? x.rowId === ref : x.title === ref));
+  });
+  const titles = ordered.map(b => b ? b.title : '');
 
   // Remember old values so we can roll back if the save fails
   const previous = new Map(allBooks.map(b => [b, b.tbrOrder]));
 
   // Apply locally right away and refresh the number badges
-  titles.forEach((t, i) => {
-    const b = allBooks.find(x => x.status === 'Up Next' && x.title === t);
-    if (b) b.tbrOrder = i + 1;
-  });
+  ordered.forEach((b, i) => { if (b) b.tbrOrder = i + 1; });
   grid.querySelectorAll('.tbr-num').forEach((el, i) => { el.textContent = i + 1; });
 
   // Demo mode / no sheet connected: keep the order for this session only
@@ -3670,7 +3817,10 @@ function saveTbrOrder() {
   setSyncStatus('loading', 'Saving order…');
   // Chain saves so rapid drags are written to the sheet in order
   tbrSaveChain = tbrSaveChain
-    .then(() => postToSheet({ action: 'reorder', column: 'TBR Order', titles }))
+    .then(() => postToSheet({
+      action: 'reorder', column: 'TBR Order', titles,
+      ...(sheetHasIds && ordered.every(b => b && b.rowId) ? { keyColumn: 'Row ID', keys: ordered.map(b => b.rowId) } : {}),
+    }))
     .then(() => {
       clearError();
       setSyncStatus('synced', `Order saved · ${new Date().toLocaleTimeString()}`);
@@ -3688,7 +3838,7 @@ let topTenSaveChain = Promise.resolve();
 const HOME_TOP_COUNT = 10;          // how many ranked books the Home tab shows
 const topTenRankClass = r => r === 1 ? 'gold' : r === 2 ? 'silver' : r === 3 ? 'bronze' : '';
 
-// Every ranked book, best first (one row per title, so re-reads don't appear twice)
+// Every ranked book, best first (one row per book, so re-reads don't appear twice)
 function getRankedBooks() {
   const seen = new Set();
   return allBooks
@@ -3696,7 +3846,7 @@ function getRankedBooks() {
     .filter(x => x.b.topTen !== null && !isNaN(x.b.topTen))
     .sort((x, y) => x.b.topTen - y.b.topTen || x.i - y.i)
     .map(x => x.b)
-    .filter(b => !seen.has(b.title) && seen.add(b.title));
+    .filter(b => !seen.has(bookKey(b)) && seen.add(bookKey(b)));
 }
 
 function renderTopTen() {
@@ -3719,7 +3869,7 @@ function renderTopTen() {
     const coverHtml = `<img class="top-ten-cover" src="${coverPath(b.coverUrl)}" alt="${esc(b.title)} cover" loading="lazy" onerror="this.src='${DEFAULT_COVER}'">`;
 
     return `
-    <div class="top-ten-item" data-title="${esc(b.title)}">
+    <div class="top-ten-item" data-key="${esc(bookKey(b))}" data-ref="${esc(editRef(b))}">
       <div class="top-ten-rank ${topTenRankClass(b.topTen)}">${b.topTen}</div>
       ${coverHtml}
       <div class="top-ten-info">
@@ -3736,8 +3886,8 @@ function renderTopTen() {
 
   // Click a book to open its Edit Book modal
   list.onclick = e => {
-    const item = e.target.closest('[data-title]');
-    if (item) openEditModal(item.dataset.title);
+    const item = e.target.closest('[data-ref]');
+    if (item) openEditModal(item.dataset.ref);
   };
 
   // Drag to reorder (press-and-hold on touch screens so scrolling still works)
@@ -3759,24 +3909,38 @@ function renderTopTen() {
   }
 }
 
-// Saves the complete ranking (titles in order, #1 first, up to 50) to the sheet.
+// The request that saves a complete ranking (keys in order, #1 first). When the sheet has Book IDs the
+// rows are matched by Book ID; otherwise by title.
+function rankingPayload(keys, extraTitles = {}) {
+  const titleOf = new Map();
+  allBooks.forEach(b => { const k = bookKey(b); if (!titleOf.has(k)) titleOf.set(k, b.title); });
+  const p = {
+    action: 'reorder', column: 'Top Ten', clearOthers: true,
+    titles: keys.map(k => extraTitles[k] ?? titleOf.get(k) ?? ''),
+  };
+  if (sheetHasIds && keys.length && keys.every(hasRealKey)) { p.keyColumn = 'Book ID'; p.keys = keys; }
+  return p;
+}
+
+// Saves the complete ranking (book keys in order, up to 50) to the sheet.
 // Local data updates immediately; if the save fails it rolls back.
 //   rerender: false when the caller has already updated the screen itself (after a drag)
-function saveTopRanking(titles, { rerender = true } = {}) {
+function saveTopRanking(keys, { rerender = true } = {}) {
   if (!isOwner) return;
-  titles = [...new Set(titles)].slice(0, TOP_RANK_MAX);
+  keys = [...new Set(keys)].slice(0, TOP_RANK_MAX);
   const previous = new Map(allBooks.map(b => [b, b.topTen]));
-  const pos = new Map(titles.map((t, i) => [t, i + 1]));
-  allBooks.forEach(b => { b.topTen = pos.has(b.title) ? pos.get(b.title) : null; });
+  const pos = new Map(keys.map((k, i) => [k, i + 1]));
+  allBooks.forEach(b => { b.topTen = pos.has(bookKey(b)) ? pos.get(bookKey(b)) : null; });
   if (rerender) { renderTopTen(); renderTop50IfOpen(); }
 
   // Demo mode / no sheet connected: keep the order for this session only
   if (!document.getElementById('sheet-url').value.trim()) return;
 
+  const payload = rankingPayload(keys);
   setSyncStatus('loading', 'Saving Top 50…');
   // Chain saves so rapid changes are written to the sheet in order
   topTenSaveChain = topTenSaveChain
-    .then(() => postToSheet({ action: 'reorder', column: 'Top Ten', titles, clearOthers: true }))
+    .then(() => postToSheet(payload))
     .then(() => {
       clearError();
       setSyncStatus('synced', `Top 50 saved · ${new Date().toLocaleTimeString()}`);
@@ -3795,8 +3959,8 @@ function saveTopTenOrder() {
   if (!isOwner) return;
   const list = document.getElementById('top-ten-list');
   const items = [...list.querySelectorAll('.top-ten-item')];
-  const shown = items.map(el => el.dataset.title);
-  const beyond = getRankedBooks().slice(shown.length).map(b => b.title);
+  const shown = items.map(el => el.dataset.key);
+  const beyond = getRankedBooks().slice(shown.length).map(bookKey);
   saveTopRanking([...shown, ...beyond], { rerender: false });
   items.forEach((el, i) => {
     const rank = el.querySelector('.top-ten-rank');
@@ -3850,7 +4014,7 @@ function renderTop50() {
     : 'No books ranked yet.';
 
   grid.innerHTML = ranked.map((b, i) => `
-    <div class="t50-item${i < HOME_TOP_COUNT ? ' top10' : ''}" data-title="${esc(b.title)}" data-author="${esc(b.author)}">
+    <div class="t50-item${i < HOME_TOP_COUNT ? ' top10' : ''}" data-key="${esc(bookKey(b))}" data-title="${esc(b.title)}" data-author="${esc(b.author)}">
       <span class="t50-num">${i + 1}</span>
       <img src="${coverPath(b.coverUrl)}" alt="${esc(b.title)} cover" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'">
       <button type="button" class="t50-x owner-only" data-t50="remove" aria-label="Remove ${esc(b.title)} from the Top 50">✕</button>
@@ -3865,8 +4029,9 @@ function renderTop50() {
     const x = e.target.closest('[data-t50="remove"]');
     if (x) {
       if (!isOwner) return;
-      const title = x.closest('.t50-item').dataset.title;
-      saveTopRanking(getRankedBooks().map(b => b.title).filter(t => t !== title));
+      const item = x.closest('.t50-item');
+      const title = item.dataset.title;
+      saveTopRanking(getRankedBooks().map(bookKey).filter(k => k !== item.dataset.key));
       setTop50Caption(`Removed “${title}” from your Top 50.`);
       return;
     }
@@ -3889,7 +4054,7 @@ function renderTop50() {
       onEnd: evt => {
         if (evt.oldIndex === evt.newIndex) return;
         const items = [...grid.querySelectorAll('.t50-item')];
-        saveTopRanking(items.map(el => el.dataset.title), { rerender: false });
+        saveTopRanking(items.map(el => el.dataset.key), { rerender: false });
         items.forEach((el, i) => {   // renumber and re-frame the Top Ten in place
           el.querySelector('.t50-num').textContent = i + 1;
           el.classList.toggle('top10', i < HOME_TOP_COUNT);
@@ -3919,14 +4084,14 @@ function renderTop50Add() {
   document.getElementById('t50-add-toggle').textContent = t50AddOpen ? '− Hide add books' : '＋ Add books';
   if (!t50AddOpen) return;
 
-  const rankedTitles = new Set(getRankedBooks().map(b => b.title));
-  const full = rankedTitles.size >= TOP_RANK_MAX;
+  const rankedKeys = new Set(getRankedBooks().map(bookKey));
+  const full = rankedKeys.size >= TOP_RANK_MAX;
   const q = t50Query.trim().toLowerCase();
   const seen = new Set();
   const cands = allBooks
-    .filter(b => b.status === 'Read' && !rankedTitles.has(b.title))
+    .filter(b => b.status === 'Read' && !rankedKeys.has(bookKey(b)))
     .sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0) || a.title.localeCompare(b.title))
-    .filter(b => !seen.has(b.title) && seen.add(b.title))
+    .filter(b => !seen.has(bookKey(b)) && seen.add(bookKey(b)))
     .filter(b => !q || b.title.toLowerCase().includes(q) || String(b.author || '').toLowerCase().includes(q));
 
   const shown = cands.slice(0, T50_ADD_CAP);
@@ -3936,24 +4101,24 @@ function renderTop50Add() {
     <div class="t50-row">
       <img src="${coverPath(b.coverUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'">
       <div class="t50-row-txt"><div class="t50-row-title">${esc(b.title)}</div><div class="t50-row-author">${esc(b.author)}</div></div>
-      <button type="button" class="btn" data-t50="add" data-title="${esc(b.title)}" ${full ? 'disabled' : ''} aria-label="Add ${esc(b.title)} to the Top 50">＋</button>
+      <button type="button" class="btn" data-t50="add" data-key="${esc(bookKey(b))}" data-title="${esc(b.title)}" ${full ? 'disabled' : ''} aria-label="Add ${esc(b.title)} to the Top 50">＋</button>
     </div>`).join('');
   if (cands.length > shown.length) html += `<div class="t50-note">Showing ${shown.length} of ${cands.length}. Type to narrow the list.</div>`;
   list.innerHTML = html;
   list.onclick = e => {
     const btn = e.target.closest('[data-t50="add"]');
-    if (btn && !btn.disabled) addToTop50(btn.dataset.title);
+    if (btn && !btn.disabled) addToTop50(btn.dataset.key, btn.dataset.title);
   };
 }
 
-function addToTop50(title) {
+function addToTop50(key, title) {
   if (!isOwner) return;
-  const titles = getRankedBooks().map(b => b.title);
-  if (titles.length >= TOP_RANK_MAX) { setTop50Caption('Your Top 50 is full. Remove a book first.'); return; }
-  if (titles.includes(title)) return;
-  titles.push(title);
-  saveTopRanking(titles);
-  setTop50Caption(`Added “${title}” as #${titles.length}. Drag it into place.`);
+  const keys = getRankedBooks().map(bookKey);
+  if (keys.length >= TOP_RANK_MAX) { setTop50Caption('Your Top 50 is full. Remove a book first.'); return; }
+  if (keys.includes(key)) return;
+  keys.push(key);
+  saveTopRanking(keys);
+  setTop50Caption(`Added “${title}” as #${keys.length}. Drag it into place.`);
 }
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && t50Open) closeTop50(); });
@@ -3975,14 +4140,14 @@ function renderSeriesTracker() {
   const seriesBooks = allBooks.filter(b => b.series && b.series.trim() !== '');
   if (!seriesBooks.length) { wrapper.style.display = 'none'; return; }
 
-  // Group by series name. De-duplicate by title (keep the one with status
+  // Group by series name. De-duplicate by book (keep the one with status
   // closest to "Read"; if same, keep the first occurrence).
   const statusRank = s => s === 'Read' ? 0 : s === 'Reading' ? 1 : s === 'Up Next' ? 2 : 3;
   const seriesMap = {};
   seriesBooks.forEach(b => {
     const sName = b.series.trim();
     if (!seriesMap[sName]) seriesMap[sName] = {};
-    const key = b.title.trim().toLowerCase();
+    const key = bookKey(b);
     const existing = seriesMap[sName][key];
     if (!existing || statusRank(b.status) < statusRank(existing.status)) {
       seriesMap[sName][key] = b;
@@ -4026,7 +4191,7 @@ function renderSeriesTracker() {
       const coverEl = `<img class="series-cover-img" src="${coverPath(b.coverUrl)}" alt="${esc(b.title)}" loading="lazy"
             title="${esc(b.title)}" onerror="this.src='${DEFAULT_COVER}'">`;
 
-      return `<div class="series-cover-wrap ${statusClass}" data-title="${esc(b.title)}">
+      return `<div class="series-cover-wrap ${statusClass}" data-ref="${esc(editRef(b))}">
         ${badge}
         ${coverEl}
         <div class="series-cover-order">${orderLabel}</div>
@@ -4057,8 +4222,8 @@ function renderSeriesTracker() {
 
   // Clicking a cover opens the Edit Book modal for that book
   container.onclick = e => {
-    const wrap = e.target.closest('.series-cover-wrap[data-title]');
-    if (wrap) openEditModal(wrap.dataset.title);
+    const wrap = e.target.closest('.series-cover-wrap[data-ref]');
+    if (wrap) openEditModal(wrap.dataset.ref);
   };
 
   wrapper.style.display = '';
@@ -4261,7 +4426,7 @@ function buildCharts() {
   // Group all Read rows by normalised title, keep only those with >1 entry
   const readCounts = {};
   read.forEach(b => {
-    const key = b.title.trim().toLowerCase();
+    const key = bookKey(b);
     if (!readCounts[key]) readCounts[key] = { title: b.title, count: 0 };
     readCounts[key].count++;
   });
@@ -4740,6 +4905,7 @@ function loadDemo() {
 
   document.getElementById('sheet-url').value = '';
   setSyncStatus('synced', 'Demo data loaded');
+  sheetHasIds = false;
   readingLogReady = true;
   readingLogError = '';
   readingDays = new Set();
