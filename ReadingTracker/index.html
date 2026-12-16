@@ -3973,7 +3973,7 @@ function saveTopTenOrder() {
 // My Top 50 modal
 // ─────────────────────────────────────────────────────────────────
 let t50Open = false, t50Sortable = null, t50AddOpen = false, t50Query = '';
-const T50_ADD_CAP = 30;                 // search results shown at once
+const T50_MIN_RATING = 3;              // only books rated 3+ stars can be added to the Top 50
 
 function setTop50Caption(text) {
   const el = document.getElementById('t50-caption');
@@ -4088,22 +4088,25 @@ function renderTop50Add() {
   const full = rankedKeys.size >= TOP_RANK_MAX;
   const q = t50Query.trim().toLowerCase();
   const seen = new Set();
+  // best rating across every reading of a book (a fresh re-read may not be rated yet)
+  const bestRating = new Map();
+  allBooks.forEach(b => { const k = bookKey(b); bestRating.set(k, Math.max(bestRating.get(k) || 0, b.rating || 0)); });
   const cands = allBooks
-    .filter(b => b.status === 'Read' && !rankedKeys.has(bookKey(b)))
+    .filter(b => b.status === 'Read' && !rankedKeys.has(bookKey(b)) && bestRating.get(bookKey(b)) >= T50_MIN_RATING)
     .sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0) || a.title.localeCompare(b.title))
     .filter(b => !seen.has(bookKey(b)) && seen.add(bookKey(b)))
     .filter(b => !q || b.title.toLowerCase().includes(q) || String(b.author || '').toLowerCase().includes(q));
 
-  const shown = cands.slice(0, T50_ADD_CAP);
+  const shown = cands;
   let html = full ? '<div class="t50-note">Your Top 50 is full. Remove a book with ✕ to make room.</div>' : '';
-  if (!cands.length) html += `<div class="t50-note">${q ? 'No unranked read books match that search.' : 'Every book you have read is already ranked. 🎉'}</div>`;
+  if (!cands.length) html += `<div class="t50-note">${q ? 'No unranked read books match that search.' : 'Every book you have rated 3★ or higher is already ranked. 🎉'}</div>`;
   html += shown.map(b => `
     <div class="t50-row">
       <img src="${coverPath(b.coverUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'">
       <div class="t50-row-txt"><div class="t50-row-title">${esc(b.title)}</div><div class="t50-row-author">${esc(b.author)}</div></div>
       <button type="button" class="btn" data-t50="add" data-key="${esc(bookKey(b))}" data-title="${esc(b.title)}" ${full ? 'disabled' : ''} aria-label="Add ${esc(b.title)} to the Top 50">＋</button>
     </div>`).join('');
-  if (cands.length > shown.length) html += `<div class="t50-note">Showing ${shown.length} of ${cands.length}. Type to narrow the list.</div>`;
+  if (cands.length) html += `<div class="t50-note">${cands.length} read book${cands.length === 1 ? '' : 's'} rated 3★ or higher, not yet ranked.</div>`;
   list.innerHTML = html;
   list.onclick = e => {
     const btn = e.target.closest('[data-t50="add"]');
