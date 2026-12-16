@@ -3973,7 +3973,7 @@ function saveTopTenOrder() {
 // My Top 50 modal
 // ─────────────────────────────────────────────────────────────────
 let t50Open = false, t50Sortable = null, t50AddOpen = false, t50Query = '';
-const T50_MIN_RATING = 3;              // only books rated 3+ stars can be added to the Top 50
+const T50_MIN_RATING = 4;              // only books rated 4+ stars can be added to the Top 50
 
 function setTop50Caption(text) {
   const el = document.getElementById('t50-caption');
@@ -4099,14 +4099,14 @@ function renderTop50Add() {
 
   const shown = cands;
   let html = full ? '<div class="t50-note">Your Top 50 is full. Remove a book with ✕ to make room.</div>' : '';
-  if (!cands.length) html += `<div class="t50-note">${q ? 'No unranked read books match that search.' : 'Every book you have rated 3★ or higher is already ranked. 🎉'}</div>`;
+  if (!cands.length) html += `<div class="t50-note">${q ? 'No unranked read books match that search.' : 'Every book you have rated 4★ or higher is already ranked. 🎉'}</div>`;
   html += shown.map(b => `
     <div class="t50-row">
       <img src="${coverPath(b.coverUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${DEFAULT_COVER}'">
       <div class="t50-row-txt"><div class="t50-row-title">${esc(b.title)}</div><div class="t50-row-author">${esc(b.author)}</div></div>
       <button type="button" class="btn" data-t50="add" data-key="${esc(bookKey(b))}" data-title="${esc(b.title)}" ${full ? 'disabled' : ''} aria-label="Add ${esc(b.title)} to the Top 50">＋</button>
     </div>`).join('');
-  if (cands.length) html += `<div class="t50-note">${cands.length} read book${cands.length === 1 ? '' : 's'} rated 3★ or higher, not yet ranked.</div>`;
+  if (cands.length) html += `<div class="t50-note">${cands.length} read book${cands.length === 1 ? '' : 's'} rated 4★ or higher, not yet ranked.</div>`;
   list.innerHTML = html;
   list.onclick = e => {
     const btn = e.target.closest('[data-t50="add"]');
