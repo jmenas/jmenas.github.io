@@ -938,6 +938,56 @@
     .streak-today-btn:hover { filter: brightness(1.08); }
     .streak-today-btn:active { transform: scale(.98); }
     .streak-today-btn.done { background: var(--surface2); color: #e8d5a3; box-shadow: none; border: 1px solid #5a4630; cursor: default; filter: none; transform: none; }
+    /* Daily monster: click it to defeat it and log today's reading */
+    .monster-wrap { margin-top: 1rem; width: min(100%, 290px); }
+    .monster-btn {
+      position: relative; display: block; width: 100%; aspect-ratio: 1 / 1; padding: 0; overflow: hidden;
+      border: 2px solid #9a5420; border-radius: 14px; background: #120c08; cursor: pointer;
+      box-shadow: 0 4px 18px rgba(255,140,40,.35); transition: transform .12s, box-shadow .15s;
+    }
+    .monster-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .monster-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 7px 26px rgba(255,140,40,.6); }
+    .monster-btn:active:not(:disabled) { transform: scale(.985); }
+    .monster-btn:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
+    .monster-btn:disabled { cursor: default; }
+    .monster-btn::before {                      /* red-white flash on impact */
+      content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(255,255,255,.95), rgba(255,70,30,.65) 55%, transparent 80%);
+    }
+    .monster-btn::after {                       /* the sword slash, hidden until it starts */
+      content: ''; position: absolute; left: -5%; top: 8%; width: 130%; height: 6px; border-radius: 99px;
+      pointer-events: none; opacity: 0; transform-origin: 0 50%; transform: rotate(40deg) scaleX(0);
+      background: linear-gradient(90deg, transparent, #fff 20%, #ffe29a 70%, transparent);
+      box-shadow: 0 0 14px 3px rgba(255,200,90,.9);
+    }
+    .monster-hint {
+      position: absolute; left: 0; right: 0; bottom: 0; padding: 1.4rem .5rem .55rem; text-align: center;
+      font-family: 'Skranji', serif; letter-spacing: 1.5px; font-size: 1.05rem; color: #ffe9a8; pointer-events: none;
+      background: linear-gradient(180deg, transparent, rgba(10,5,2,.85)); text-shadow: 0 2px 6px #000;
+    }
+    .monster-stamp {
+      position: absolute; left: 50%; top: 50%; opacity: 0; pointer-events: none; white-space: nowrap;
+      font-family: 'Skranji', serif; font-size: clamp(1.8rem, 9vw, 2.6rem); letter-spacing: 3px; color: #ff6a3a;
+      border: 3px solid #ff6a3a; border-radius: 8px; padding: .1rem .7rem; background: rgba(10,5,2,.55);
+      transform: translate(-50%, -50%) rotate(-12deg); text-shadow: 0 0 12px rgba(255,90,40,.7);
+    }
+    .monster-btn.slain img { filter: grayscale(1) brightness(.38) contrast(1.1); }
+    .monster-btn.slain .monster-stamp { opacity: 1; }
+    .monster-btn.slain .monster-hint { display: none; }
+    .monster-btn.slain { box-shadow: none; border-color: #5a4630; }
+    .monster-btn.hit .monster-hint { display: none; }
+    .monster-btn.hit::before { animation: m-flash .4s .17s ease-out both; }
+    .monster-btn.hit::after  { animation: m-slash .3s ease-out both; }
+    .monster-btn.hit img     { animation: m-shake .45s .2s linear, m-fade .6s .4s ease-out forwards; }
+    .monster-btn.hit .monster-stamp { animation: m-stamp .3s .6s cubic-bezier(.2,1.6,.4,1) both; }
+    @keyframes m-slash { 0% { opacity: 1; transform: rotate(40deg) scaleX(0); } 55% { opacity: 1; transform: rotate(40deg) scaleX(1); } 100% { opacity: 0; transform: rotate(40deg) scaleX(1); } }
+    @keyframes m-flash { 0% { opacity: 0; } 25% { opacity: .9; } 100% { opacity: 0; } }
+    @keyframes m-shake { 0%,100% { transform: translate(0,0); } 15% { transform: translate(-9px,4px) rotate(-1deg); } 35% { transform: translate(8px,-3px) rotate(1deg); } 55% { transform: translate(-6px,2px); } 75% { transform: translate(4px,-2px); } }
+    @keyframes m-fade { to { filter: grayscale(1) brightness(.38) contrast(1.1); } }
+    @keyframes m-stamp { from { opacity: 0; transform: translate(-50%,-50%) rotate(-12deg) scale(2.2); } to { opacity: 1; transform: translate(-50%,-50%) rotate(-12deg) scale(1); } }
+    .monster-cap { margin-top: .5rem; font-size: .82rem; color: var(--muted); }
+    .monster-cap b { color: #e8d5a3; }
+    @media (prefers-reduced-motion: reduce) { .monster-btn.hit::before, .monster-btn.hit::after, .monster-btn.hit img { animation: none; } }
     .streak-next { margin-top: .9rem; }
     .streak-next-label { font-size: .78rem; color: var(--muted); margin-bottom: .3rem; display: flex; justify-content: space-between; gap: .5rem; }
     .streak-next-track { height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
@@ -2463,6 +2513,62 @@ function buildCalendarCells(year, month0, daysSet, today, editable = true) {
   return html;
 }
 
+// ── Daily monster ──
+// The files live in the ReadingTracker/monsters/small folder (600px copies). A site can't list a folder, so new monsters are added here.
+const MONSTERS = [
+  ['basilisk', 'Basilisk'], ['boar', 'Dire Boar'], ['cthulhu', 'Cthulhu'], ['darkelf', 'Dark Elf'],
+  ['dragon', 'Dragon'], ['demon', 'Demon'], ['gelatinouscube', 'Gelatinous Cube'], ['ghost', 'Ghost'],
+  ['ghoul', 'Ghoul'], ['goblin', 'Goblin'], ['golem', 'Golem'], ['imp', 'Imp'],
+  ['lichking', 'Lich King'], ['lizard', 'Lizardman'], ['ogre', 'Ogre'], ['orc', 'Orc'],
+  ['scorpion', 'Giant Scorpion'], ['skeleton', 'Skeleton'], ['sorcerer', 'Sorcerer'], ['troll', 'Troll'],
+  ['undead', 'Undead Knight'], ['vampire', 'Vampire'], ['witch', 'Witch'], ['worg', 'Worg']
+].map(([id, name]) => ({ id, name, src: `monsters/small/monster-${id}.jpeg` }));
+
+// One monster per day, picked by scrambling the date. Reloading the page shows the same one until it is slain.
+function monsterFor(key) {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  h ^= h >>> 16; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16;
+  return MONSTERS[(h >>> 0) % MONSTERS.length];
+}
+
+// Short synthesized "shink + thud" for the killing blow (silent when muted or audio is not unlocked)
+function playMonsterHit() {
+  if (!soundEnabled() || !audioCtx || audioCtx.state !== 'running') return;
+  try {
+    const ctx = audioCtx, { master, limiter } = makeSoundOutput(ctx), t = ctx.currentTime + 0.02;
+    const white = noiseBufWhite || (noiseBufWhite = makeNoiseBuffer(ctx, false));
+    const s = ctx.createBufferSource(); s.buffer = white; s.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(1500, t); bp.frequency.exponentialRampToValueAtTime(7000, t + 0.18);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.7, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    s.connect(bp); bp.connect(g); g.connect(master); s.start(t); s.stop(t + 0.25);
+    const o = ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(140, t + 0.2); o.frequency.exponentialRampToValueAtTime(45, t + 0.55);
+    const og = ctx.createGain();
+    og.gain.setValueAtTime(0.0001, t + 0.2); og.gain.linearRampToValueAtTime(0.9, t + 0.215); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    o.connect(og); og.connect(master); o.start(t + 0.2); o.stop(t + 0.65);
+    setTimeout(() => { try { master.disconnect(); limiter.disconnect(); } catch (e) {} }, 1200);
+  } catch (e) { /* sound is optional */ }
+}
+
+// Clicking the monster: play the strike, then log today's reading (same save-and-rollback as before)
+let monsterBusy = false;
+function slayMonster(el) {
+  const key = todayKey();
+  if (monsterBusy || !isOwner || !readingLogReady || readingDays.has(key)) return;
+  monsterBusy = true;
+  unlockAudio();
+  const finish = () => { monsterBusy = false; if (!readingDays.has(key)) toggleReadingDay(key); };
+  const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (!el || reduced) { finish(); return; }
+  el.disabled = true;
+  el.classList.add('hit');
+  playMonsterHit();
+  setTimeout(finish, 900);
+}
+
 function renderStreak() {
   const host = document.getElementById('streak-card');
   if (!host) return;
@@ -2491,7 +2597,18 @@ function renderStreak() {
     ? (markedToday ? 'Read today. The fire burns on.' : '')
     : markedToday
       ? "Today's quest is complete. The fire burns on."
-      : current > 0 ? 'Read today to keep the fire alive!' : 'Mark today to light the fire.';
+      : current > 0 ? 'Read today, then strike down the monster to keep the fire alive!' : 'Strike down the monster to light the fire.';
+  const mon = monsterFor(today);
+  const monsterHtml = !isOwner ? '' : `
+        <div class="monster-wrap">
+          <button type="button" class="monster-btn${markedToday ? ' slain' : ''}" data-streak="today" ${markedToday ? 'disabled' : ''}
+                  aria-label="${markedToday ? esc(mon.name) + ' defeated. Today\'s reading is logged.' : 'Strike down the ' + esc(mon.name) + ' to log today\'s reading'}">
+            <img src="${mon.src}" alt="${esc(mon.name)}" onerror="this.onerror=null;this.style.visibility='hidden'">
+            <span class="monster-hint">⚔️ Strike!</span>
+            <span class="monster-stamp">SLAIN</span>
+          </button>
+          <div class="monster-cap">${markedToday ? `<b>${esc(mon.name)}</b> has fallen. Quest complete ⚔️` : `<b>${esc(mon.name)}</b> blocks your path! Click to strike it down.`}</div>
+        </div>`;
   const nextHtml = next ? `
       <div class="streak-next">
         <div class="streak-next-label"><span>${next.icon} ${esc(next.name)}</span><span>${(next.days - current).toLocaleString()} day${next.days - current === 1 ? '' : 's'} to go</span></div>
@@ -2513,9 +2630,7 @@ function renderStreak() {
           <div>Best streak <b>${best.toLocaleString()}</b></div>
           <div>Days read <b>${readingDays.size.toLocaleString()}</b></div>
         </div>
-        ${isOwner ? `<button type="button" class="streak-today-btn${markedToday ? ' done' : ''}" data-streak="today" ${markedToday ? 'disabled' : ''}>
-          ${markedToday ? '⚔️ Quest complete' : '⚔️ I read today'}
-        </button>` : ''}
+        ${monsterHtml}
         ${nextHtml}
       </div>
       <div class="streak-right">
@@ -2535,7 +2650,7 @@ function renderStreak() {
     const el = e.target.closest('[data-streak]');
     if (!el || el.disabled) return;
     const a = el.dataset.streak;
-    if (a === 'today') toggleReadingDay(todayKey());
+    if (a === 'today') slayMonster(el);
     else if (a === 'day') toggleReadingDay(el.dataset.key);
     else if (a === 'prev' || a === 'next') {
       const base = streakView || { y: new Date().getFullYear(), m0: new Date().getMonth() };
