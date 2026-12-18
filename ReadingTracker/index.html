@@ -942,11 +942,11 @@
     .monster-wrap { margin-top: 1rem; width: min(100%, 290px); }
     .monster-btn {
       position: relative; display: block; width: 100%; aspect-ratio: 1 / 1; padding: 0; overflow: hidden;
-      border: 2px solid #9a5420; border-radius: 14px; background: #120c08; cursor: pointer;
-      box-shadow: 0 4px 18px rgba(255,140,40,.35); transition: transform .12s, box-shadow .15s;
+      border: 2px solid var(--tc, #9a5420); border-radius: 14px; background: #120c08; cursor: pointer;
+      box-shadow: 0 4px 18px var(--tg, rgba(255,140,40,.35)); transition: transform .12s, box-shadow .15s;
     }
     .monster-btn img { width: 100%; height: 100%; object-fit: cover; display: block; }
-    .monster-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 7px 26px rgba(255,140,40,.6); }
+    .monster-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 7px 26px var(--tg, rgba(255,140,40,.6)); filter: brightness(1.06); }
     .monster-btn:active:not(:disabled) { transform: scale(.985); }
     .monster-btn:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
     .monster-btn:disabled { cursor: default; }
@@ -985,9 +985,44 @@
     @keyframes m-shake { 0%,100% { transform: translate(0,0); } 15% { transform: translate(-9px,4px) rotate(-1deg); } 35% { transform: translate(8px,-3px) rotate(1deg); } 55% { transform: translate(-6px,2px); } 75% { transform: translate(4px,-2px); } }
     @keyframes m-fade { to { filter: grayscale(1) brightness(.38) contrast(1.1); } }
     @keyframes m-stamp { from { opacity: 0; transform: translate(-50%,-50%) rotate(-12deg) scale(2.2); } to { opacity: 1; transform: translate(-50%,-50%) rotate(-12deg) scale(1); } }
+    /* Rarity tiers: --tc is the tier colour, --tg its glow */
+    .tier-common    { --tc: #b8b2a6; --tg: rgba(184,178,166,.30); }
+    .tier-uncommon  { --tc: #4aa3ff; --tg: rgba(74,163,255,.42); }
+    .tier-rare      { --tc: #ff9a2a; --tg: rgba(255,154,42,.55); }
+    .tier-legendary { --tc: #b36bff; --tg: rgba(179,107,255,.65); }
+    .monster-tier {
+      position: absolute; top: .55rem; left: .55rem; padding: .12rem .6rem; border-radius: 99px; pointer-events: none;
+      font-family: 'Skranji', serif; font-size: .72rem; letter-spacing: 1.2px; text-transform: uppercase;
+      color: var(--tc); background: rgba(10,5,2,.8); border: 1px solid var(--tc);
+    }
+    .monster-btn.tier-legendary:not(.slain):not(.hit) { animation: m-glow 2.2s ease-in-out infinite alternate; }
+    @keyframes m-glow { from { box-shadow: 0 4px 18px rgba(179,107,255,.45); } to { box-shadow: 0 4px 34px rgba(179,107,255,.95); } }
+    .monster-btn.slain .monster-tier { opacity: .55; }
+    .monster-wait {
+      aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 1rem;
+      border: 2px dashed #5a4630; border-radius: 14px; color: var(--muted); font-family: 'Skranji', serif; letter-spacing: 1px;
+    }
     .monster-cap { margin-top: .5rem; font-size: .82rem; color: var(--muted); }
     .monster-cap b { color: #e8d5a3; }
-    @media (prefers-reduced-motion: reduce) { .monster-btn.hit::before, .monster-btn.hit::after, .monster-btn.hit img { animation: none; } }
+    @media (prefers-reduced-motion: reduce) { .monster-btn.hit::before, .monster-btn.hit::after, .monster-btn.hit img, .monster-btn.tier-legendary { animation: none; } }
+    /* Monster Hall (Achievements tab) */
+    .mhall-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; padding: 0; background: none; border: none; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+    .mhall-chev { color: var(--muted); font-size: 1.1rem; flex-shrink: 0; }
+    .mhall-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .mhall-chip { font-size: .74rem; padding: .15rem .6rem; border-radius: 99px; border: 1px solid var(--tc); color: var(--tc); }
+    .mhall-sum { font-size: .82rem; color: var(--muted); }
+    .mhall-sum b { color: #e8d5a3; }
+    .mhall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .7rem; }
+    .mhall-tile { background: var(--surface2); border: 2px solid var(--tc, var(--border)); border-radius: 10px; overflow: hidden; text-align: center; }
+    .mhall-tile img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }
+    .mhall-tile.met img { filter: grayscale(.85) brightness(.55); }
+    .mhall-tile.unknown { border-color: var(--border); }
+    .mhall-unk { aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; background: #0d0906; color: #4a3c2e; font-family: 'Skranji', serif; font-size: 1.9rem; }
+    .mhall-name { font-size: .76rem; padding: .3rem .25rem 0; color: var(--text); overflow-wrap: anywhere; }
+    .mhall-count { font-size: .72rem; color: var(--muted); padding: .05rem 0 .35rem; }
+    .mhall-count b { color: var(--tc, #e8d5a3); }
+    .mhall-body.collapsed { display: none; }
+
     .streak-next { margin-top: .9rem; }
     .streak-next-label { font-size: .78rem; color: var(--muted); margin-bottom: .3rem; display: flex; justify-content: space-between; gap: .5rem; }
     .streak-next-track { height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
@@ -1710,6 +1745,11 @@ let allBooks = [];
 let readingDays = new Set();      // 'yyyy-MM-dd' strings: every day marked as read
 let readingLogReady = false;      // false until the sheet's log has loaded
 let readingLogError = '';
+let monsterSupport = false;       // true once the Apps Script sends the monster list (latest script installed)
+let monsterCatalog = null;        // [{ id, name, tier, src }] from the script
+let monsterLog = new Map();       // 'yyyy-MM-dd' -> { monster: id, defeated: bool }
+let monsterPending = null;        // the date we are waiting on the sheet to choose a monster for
+let monsterFailedFor = null;      // the date that last failed, so one bad request is not retried in a loop
 let sheetHasIds = false;          // true once the sheet has Row ID and Book ID columns
 let ownerKey = '';                // your passkey, saved only in this browser. Blank = view-only visitor.
 try { ownerKey = localStorage.getItem('biblio-owner-key') || ''; } catch (e) {}
@@ -2197,6 +2237,15 @@ async function fetchData() {
     readingLogReady = Array.isArray(json.log);
     readingLogError = json.logError || '';
     readingDays = new Set(readingLogReady ? json.log.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(String(k))) : []);
+    monsterSupport = !!(json.monsters && Array.isArray(json.monsters.catalog) && json.monsters.catalog.length);
+    monsterCatalog = monsterSupport
+      ? json.monsters.catalog.map(m => ({ id: String(m.id), name: String(m.name), tier: String(m.tier), src: monsterSrc(m.id) }))
+      : null;
+    monsterLog = new Map(monsterSupport && Array.isArray(json.monsters.days)
+      ? json.monsters.days.filter(d => d && /^\d{4}-\d{2}-\d{2}$/.test(String(d.date)))
+          .map(d => [String(d.date), { monster: String(d.monster), defeated: !!d.defeated }])
+      : []);
+    monsterFailedFor = null;
     renderAll();
     setSyncStatus('synced', `Synced · ${new Date().toLocaleTimeString()}`);
     document.getElementById('config-panel').style.display = 'none';
@@ -2522,14 +2571,52 @@ const MONSTERS = [
   ['lichking', 'Lich King'], ['lizard', 'Lizardman'], ['ogre', 'Ogre'], ['orc', 'Orc'],
   ['scorpion', 'Giant Scorpion'], ['skeleton', 'Skeleton'], ['sorcerer', 'Sorcerer'], ['troll', 'Troll'],
   ['undead', 'Undead Knight'], ['vampire', 'Vampire'], ['witch', 'Witch'], ['worg', 'Worg']
-].map(([id, name]) => ({ id, name, src: `monsters/small/monster-${id}.jpeg` }));
+].map(([id, name]) => ({ id, name, tier: 'common', src: monsterSrc(id) }));
+function monsterSrc(id) { return `monsters/small/monster-${id}.jpeg`; }
+const TIER_META = { common: { label: 'Common' }, uncommon: { label: 'Uncommon' }, rare: { label: 'Rare' }, legendary: { label: 'Legendary' } };
+const TIER_ORDER = ['legendary', 'rare', 'uncommon', 'common'];
+
+// The tiers and the monster list live in the Apps Script (so the odds can be retuned in one place).
+// Without the latest script, the list above is used and nothing is tracked.
+function activeCatalog() { return monsterSupport && monsterCatalog && monsterCatalog.length ? monsterCatalog : MONSTERS; }
+function monsterById(id) { return activeCatalog().find(m => m.id === id) || { id, name: id, tier: 'common', src: monsterSrc(id) }; }
 
 // One monster per day, picked by scrambling the date. Reloading the page shows the same one until it is slain.
-function monsterFor(key) {
+function monsterFor(key, list) {
+  list = list && list.length ? list : MONSTERS;
   let h = 2166136261;
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
   h ^= h >>> 16; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16;
-  return MONSTERS[(h >>> 0) % MONSTERS.length];
+  return list[(h >>> 0) % list.length];
+}
+
+// What the tile should show today: the monster the sheet chose, a "finding" placeholder while we wait for it,
+// or (if the sheet cannot be reached) a common monster picked from the date, so you can still play offline.
+function todayMonsterState() {
+  const key = todayKey();
+  const entry = monsterLog.get(key);
+  if (entry) return { mon: monsterById(entry.monster), defeated: entry.defeated, loading: false, fallback: false };
+  if (monsterSupport && monsterPending === key) return { loading: true };
+  const cat = activeCatalog();
+  const commons = cat.filter(m => m.tier === 'common');
+  return { mon: monsterFor(key, commons.length ? commons : cat), defeated: false, loading: false, fallback: true };
+}
+
+// The first time you open the app each day, ask the sheet to choose (and remember) today's monster
+function ensureTodayMonster() {
+  const key = todayKey();
+  if (!isOwner || !monsterSupport || !readingLogReady) return;
+  if (monsterLog.has(key) || monsterPending === key || monsterFailedFor === key) return;
+  if (!document.getElementById('sheet-url').value.trim()) return;
+  monsterPending = key;
+  postToSheet({ action: 'dailyMonster', date: key })
+    .then(json => {
+      if (json && json.monster && json.monster.date) {
+        monsterLog.set(json.monster.date, { monster: String(json.monster.monster), defeated: !!json.monster.defeated });
+      } else monsterFailedFor = key;
+    })
+    .catch(() => { monsterFailedFor = key; })
+    .finally(() => { if (monsterPending === key) monsterPending = null; renderStreak(); renderAchievements(); });
 }
 
 // Short synthesized "shink + thud" for the killing blow (silent when muted or audio is not unlocked)
@@ -2557,10 +2644,13 @@ function playMonsterHit() {
 let monsterBusy = false;
 function slayMonster(el) {
   const key = todayKey();
-  if (monsterBusy || !isOwner || !readingLogReady || readingDays.has(key)) return;
+  const st = todayMonsterState();
+  if (monsterBusy || !isOwner || !readingLogReady || st.loading) return;
+  const slain = monsterSupport ? st.defeated : readingDays.has(key);
+  if (slain) return;
   monsterBusy = true;
   unlockAudio();
-  const finish = () => { monsterBusy = false; if (!readingDays.has(key)) toggleReadingDay(key); };
+  const finish = () => { monsterBusy = false; toggleReadingDay(key, { slay: st.mon }); };
   const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   if (!el || reduced) { finish(); return; }
   el.disabled = true;
@@ -2598,17 +2688,39 @@ function renderStreak() {
     : markedToday
       ? "Today's quest is complete. The fire burns on."
       : current > 0 ? 'Read today, then strike down the monster to keep the fire alive!' : 'Strike down the monster to light the fire.';
-  const mon = monsterFor(today);
-  const monsterHtml = !isOwner ? '' : `
+  ensureTodayMonster();
+  const st = todayMonsterState();
+  let monsterHtml = '';
+  if (isOwner) {
+    if (st.loading) {
+      monsterHtml = `
         <div class="monster-wrap">
-          <button type="button" class="monster-btn${markedToday ? ' slain' : ''}" data-streak="today" ${markedToday ? 'disabled' : ''}
-                  aria-label="${markedToday ? esc(mon.name) + ' defeated. Today\'s reading is logged.' : 'Strike down the ' + esc(mon.name) + ' to log today\'s reading'}">
-            <img src="${mon.src}" alt="${esc(mon.name)}" onerror="this.onerror=null;this.style.visibility='hidden'">
+          <div class="monster-wait">A monster stirs…</div>
+          <div class="monster-cap">Finding today's foe…</div>
+        </div>`;
+    } else {
+      const mon = st.mon;
+      const slain = monsterSupport ? st.defeated : markedToday;
+      const tier = TIER_META[mon.tier] ? mon.tier : 'common';
+      const tl = TIER_META[tier].label;
+      const cap = slain
+        ? `<b>${esc(mon.name)}</b> has fallen. Quest complete ⚔️`
+        : (markedToday && monsterSupport)
+          ? `Today is logged, but <b>${esc(mon.name)}</b> (${tl}) still lurks. Strike it down!`
+          : `<b>${esc(mon.name)}</b> (${tl}) blocks your path! Click to strike it down.`;
+      monsterHtml = `
+        <div class="monster-wrap">
+          <button type="button" class="monster-btn tier-${tier}${slain ? ' slain' : ''}" data-streak="today" ${slain ? 'disabled' : ''}
+                  aria-label="${slain ? esc(mon.name) + ' defeated. Today\'s reading is logged.' : 'Strike down the ' + tl + ' ' + esc(mon.name) + ' to log today\'s reading'}">
+            <img src="${esc(mon.src)}" alt="${esc(mon.name)}" onerror="this.onerror=null;this.style.visibility='hidden'">
+            <span class="monster-tier">${tl}</span>
             <span class="monster-hint">⚔️ Strike!</span>
             <span class="monster-stamp">SLAIN</span>
           </button>
-          <div class="monster-cap">${markedToday ? `<b>${esc(mon.name)}</b> has fallen. Quest complete ⚔️` : `<b>${esc(mon.name)}</b> blocks your path! Click to strike it down.`}</div>
+          <div class="monster-cap">${cap}</div>
         </div>`;
+    }
+  }
   const nextHtml = next ? `
       <div class="streak-next">
         <div class="streak-next-label"><span>${next.icon} ${esc(next.name)}</span><span>${(next.days - current).toLocaleString()} day${next.days - current === 1 ? '' : 's'} to go</span></div>
@@ -2666,40 +2778,70 @@ function renderStreak() {
 }
 
 // Mark or unmark a day. The screen updates immediately; if the save fails it rolls back.
-function toggleReadingDay(key) {
+function toggleReadingDay(key, opts = {}) {
   if (!readingLogReady || !isOwner) return;
   const today = todayKey();
   if (key > today) return;                               // no marking days in the future
   unlockAudio();                                         // lets the milestone sound play
 
-  const nowRead = !readingDays.has(key);
+  const slay = opts.slay || null;                        // the monster just struck down (today only)
+  const wasRead = readingDays.has(key);
+  const nowRead = slay ? true : !wasRead;
   const before = calcStreaks(readingDays, today).current;
+  const prevMonster = monsterLog.has(key) ? { ...monsterLog.get(key) } : null;
   if (nowRead) readingDays.add(key); else readingDays.delete(key);
+  // Monster bookkeeping (the sheet does the same): a strike is a kill; unmarking a day revives its monster
+  if (slay) monsterLog.set(key, { monster: slay.id, defeated: true });
+  else if (!nowRead && prevMonster && prevMonster.defeated) monsterLog.set(key, { ...prevMonster, defeated: false });
   const after = calcStreaks(readingDays, today).current;
   renderStreak();
   renderAchievements();
 
   // Demo mode / no sheet connected: keep it for this session only
   if (!document.getElementById('sheet-url').value.trim()) {
-    if (nowRead) celebrateStreakMilestone(before, after);
+    if (nowRead) celebrateAfterSave(slay, before, after);
     return;
   }
 
   setSyncStatus('loading', 'Saving…');
   streakSaveChain = streakSaveChain
-    .then(() => postToSheet({ action: 'logDay', date: key, read: nowRead }))
-    .then(() => {
+    .then(() => postToSheet(Object.assign({ action: 'logDay', date: key, read: nowRead }, slay ? { slay: true, monster: slay.id } : {})))
+    .then(json => {
+      let struck = slay;
+      if (json && json.monster && json.monster.date) {      // the sheet's record wins (e.g. another device already chose today's monster)
+        monsterLog.set(json.monster.date, { monster: String(json.monster.monster), defeated: !!json.monster.defeated });
+        if (slay) struck = monsterById(json.monster.monster);
+      }
       clearError();
       setSyncStatus('synced', `Reading log saved · ${new Date().toLocaleTimeString()}`);
-      if (nowRead) celebrateStreakMilestone(before, after);   // only celebrate once it is safely saved
+      renderStreak();
+      renderAchievements();
+      if (nowRead) celebrateAfterSave(struck, before, after);   // only celebrate once it is safely saved
     })
     .catch(err => {
-      if (nowRead) readingDays.delete(key); else readingDays.add(key);
+      if (wasRead) readingDays.add(key); else readingDays.delete(key);
+      if (prevMonster) monsterLog.set(key, prevMonster); else monsterLog.delete(key);
       renderStreak();
       renderAchievements();
       setSyncStatus('error', 'Save failed');
       showError(`Could not save that reading day: ${err.message}. Check that your Apps Script has the latest reading-log code.`);
     });
+}
+
+// A legendary kill gets its own celebration; a streak milestone follows it (or plays alone)
+function celebrateAfterSave(mon, before, after) {
+  const legendary = !!(mon && mon.tier === 'legendary');
+  if (legendary) {
+    try {
+      Promise.resolve(playConquestAnimation({
+        banner: `${String(mon.name).toUpperCase()} SLAIN!`,
+        title: 'A legendary beast falls',
+        cover: mon.src,
+      })).catch(() => {});
+    } catch (e) { /* purely cosmetic */ }
+  }
+  if (legendary) setTimeout(() => celebrateStreakMilestone(before, after), 3500);
+  else celebrateStreakMilestone(before, after);
 }
 
 // If the streak just crossed a milestone (7, 30, 100 ...), play the celebration
@@ -4847,6 +4989,70 @@ const LEVELS_PER_BADGE  = 25;   // books needed per level
 const TOTAL_LEVELS      = 4;
 const MAX_BOOKS         = LEVELS_PER_BADGE * TOTAL_LEVELS; // 100
 
+const MHALL_KEY = 'biblio-monster-hall';
+function mhallCollapsed() { try { return localStorage.getItem(MHALL_KEY) === 'collapsed'; } catch (e) { return false; } }
+
+// Every monster you have met, with how many times you have defeated it. Unmet ones stay plain dark tiles.
+function monsterHallCard() {
+  if (!monsterSupport) {
+    return isOwner ? `
+      <div class="achievement-card streak-achv">
+        <div class="achievement-header">
+          <div class="achievement-icon">🐉</div>
+          <div>
+            <div class="achievement-genre">Monster Hall</div>
+            <div class="achievement-count">Update your Google Apps Script with the latest code and redeploy it, then tap ↻ to start tracking the monsters you defeat.</div>
+          </div>
+        </div>
+      </div>` : '';
+  }
+  const cat = activeCatalog();
+  const kills = {}, met = new Set();
+  monsterLog.forEach(e => { met.add(e.monster); if (e.defeated) kills[e.monster] = (kills[e.monster] || 0) + 1; });
+  const total = cat.reduce((n, m) => n + (kills[m.id] || 0), 0);
+  const slainTypes = cat.filter(m => kills[m.id]).length;
+  const metTypes = cat.filter(m => met.has(m.id)).length;
+  const best = cat.filter(m => kills[m.id]).sort((a, b) => kills[b.id] - kills[a.id] || a.name.localeCompare(b.name))[0];
+  const collapsed = mhallCollapsed();
+  const ordered = [...cat].sort((a, b) => TIER_ORDER.indexOf(a.tier) - TIER_ORDER.indexOf(b.tier));
+  const chips = TIER_ORDER.map(t => {
+    const inTier = cat.filter(m => m.tier === t);
+    return inTier.length ? `<span class="mhall-chip tier-${t}">${TIER_META[t].label} ${inTier.filter(m => kills[m.id]).length}/${inTier.length}</span>` : '';
+  }).join('');
+  const tiles = ordered.map(m => {
+    const k = kills[m.id] || 0;
+    if (!met.has(m.id)) {
+      return `<div class="mhall-tile unknown" title="Not met yet"><div class="mhall-unk">?</div><div class="mhall-name">???</div><div class="mhall-count">&nbsp;</div></div>`;
+    }
+    const tl = TIER_META[m.tier] ? TIER_META[m.tier].label : '';
+    return `
+      <div class="mhall-tile tier-${TIER_META[m.tier] ? m.tier : 'common'}${k ? '' : ' met'}" title="${esc(m.name)} · ${tl} · ${k ? 'defeated ' + k + ' time' + (k === 1 ? '' : 's') : 'met, not yet defeated'}">
+        <img src="${esc(m.src)}" alt="${esc(m.name)}" loading="lazy" onerror="this.onerror=null;this.style.visibility='hidden'">
+        <div class="mhall-name">${esc(m.name)}</div>
+        <div class="mhall-count">${k ? `Defeated <b>×${k}</b>` : 'Not yet defeated'}</div>
+      </div>`;
+  }).join('');
+  const done = cat.length > 0 && slainTypes === cat.length;
+  return `
+    <div class="achievement-card streak-achv">
+      <button type="button" class="mhall-head" data-mhall="toggle" aria-expanded="${collapsed ? 'false' : 'true'}">
+        <div class="achievement-header">
+          <div class="achievement-icon">🐉</div>
+          <div>
+            <div class="achievement-genre">Monster Hall</div>
+            <div class="achievement-count">${total.toLocaleString()} monster${total === 1 ? '' : 's'} slain · ${slainTypes} / ${cat.length} kinds defeated${done ? ' · 🏆 Every beast slain!' : ''}</div>
+          </div>
+        </div>
+        <span class="mhall-chev">${collapsed ? '▸' : '▾'}</span>
+      </button>
+      <div class="mhall-body${collapsed ? ' collapsed' : ''}">
+        <div class="mhall-chips">${chips}</div>
+        <div class="mhall-sum" style="margin:.6rem 0 .8rem">${metTypes} of ${cat.length} met${best ? ` · Most defeated: <b>${esc(best.name)}</b> ×${kills[best.id]}` : ''}</div>
+        <div class="mhall-grid">${tiles}</div>
+      </div>
+    </div>`;
+}
+
 function renderAchievements() {
   const read = allBooks.filter(b => b.status === 'Read');
 
@@ -4856,6 +5062,11 @@ function renderAchievements() {
 
   const container = document.getElementById('achievements-grid');
   container.className = 'achievements-grid';
+  container.onclick = e => {
+    if (!e.target.closest('[data-mhall="toggle"]')) return;
+    try { localStorage.setItem(MHALL_KEY, mhallCollapsed() ? 'open' : 'collapsed'); } catch (err) {}
+    renderAchievements();
+  };
 
   // Sort genres by book count descending so most progress appears first
   const sortedGenres = [...ACHIEVEMENT_GENRES].sort((a, b) => {
@@ -4864,7 +5075,7 @@ function renderAchievements() {
     return countB - countA;
   });
 
-  container.innerHTML = streakAchievementCard() + sortedGenres.map(({ genre, icon, levels }) => {
+  container.innerHTML = streakAchievementCard() + monsterHallCard() + sortedGenres.map(({ genre, icon, levels }) => {
     // Flexible match: sheet value may differ slightly in case / spacing
     const count = Object.entries(genreCount)
       .filter(([g]) => g.toLowerCase() === genre.toLowerCase())
