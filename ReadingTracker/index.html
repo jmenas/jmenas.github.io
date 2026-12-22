@@ -1029,13 +1029,15 @@
       padding: .5rem 0 1.25rem; margin-bottom: .5rem;
     }
     .streak-bg {
-      position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .32;
+      /* full width of the screen and the full height of the streak section; fades only at the top and bottom */
+      position: absolute; top: 0; bottom: 0; left: 50%; width: 100vw; margin-left: -50vw; z-index: -1; pointer-events: none; opacity: .32;
       background-size: cover; background-position: center; background-repeat: no-repeat;
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 26%, #000 74%, transparent 100%), linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
-      -webkit-mask-composite: source-in;
-      mask-image: linear-gradient(to bottom, transparent 0, #000 26%, #000 74%, transparent 100%), linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
-      mask-composite: intersect;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 26%, #000 74%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0, #000 26%, #000 74%, transparent 100%);
     }
+    /* the full-width background must reach past <main>, and must never create a sideways scrollbar */
+    body { overflow-x: clip; }
+    main, main.hero-active { overflow-x: visible; }
     .streak-col { position: relative; max-width: 440px; margin: 0 auto; text-align: center; padding: 0 .5rem; }
     .streak-col .streak-main { justify-content: center; }
     .streak-col .streak-sub { text-align: center; margin-top: .5rem; }
@@ -1047,7 +1049,7 @@
     /* the monster: no box, edges feathered into the background, a soft tier-coloured glow behind it */
     .monster-wrap { position: relative; width: min(100%, 420px); margin: .6rem auto 0; }
     .monster-wrap::before {
-      content: ''; position: absolute; inset: -4% -8%; z-index: 0; pointer-events: none;
+      content: ''; position: absolute; inset: -4% -1%; z-index: 0; pointer-events: none;
       background: radial-gradient(closest-side, var(--tg), transparent 72%);
     }
     .monster-wrap.is-slain::before { opacity: 0; }
