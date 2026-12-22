@@ -1250,6 +1250,17 @@
     .yir-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .yir-cover .star { position: absolute; top: 3px; right: 3px; font-size: .7rem; line-height: 1; padding: .15rem .3rem; border-radius: 99px; color: #f5c842; background: rgba(15,17,23,.82); }
     .yir-cover.five { border-color: #c4a55a; box-shadow: 0 0 10px rgba(245,200,66,.25); }
+    @media (max-width: 600px) {
+      .yir-wall { grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+    }
+    /* share-image preview */
+    .yir-share-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.72); display: none; align-items: center; justify-content: center; padding: 1rem; }
+    .yir-share-box { background: var(--surface); border: 1px solid #6b5230; border-radius: var(--radius); width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: .75rem; padding: 1rem; box-shadow: var(--shadow); }
+    .yir-share-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-family: 'Skranji', serif; color: #e8d5a3; letter-spacing: 1px; }
+    .yir-share-stage { overflow: auto; min-height: 120px; border-radius: 8px; background: var(--surface2); text-align: center; color: var(--muted); padding: .25rem; }
+    .yir-share-stage img { width: 100%; height: auto; display: block; border-radius: 6px; }
+    .yir-share-stage .msg { padding: 2.5rem 1rem; }
+    .yir-share-actions { display: flex; gap: .6rem; justify-content: center; flex-wrap: wrap; }
     .yir-actions { display: flex; justify-content: center; gap: .6rem; flex-wrap: wrap; margin-top: 1rem; }
     .yir-empty { text-align: center; color: #e8d5a3; padding: 1.5rem .5rem; }
     body.viewer .yir-open, body.viewer .yir-cover { cursor: default; }
@@ -1686,6 +1697,17 @@
 </main>
 
 <!-- ── My Top 50 Modal ───────────────────────────────────────── -->
+<div id="yir-share-modal" class="yir-share-overlay" onclick="if(event.target===this)closeYirShare()">
+  <div class="yir-share-box" role="dialog" aria-modal="true" aria-label="Year in Review image">
+    <div class="yir-share-head"><span id="yir-share-title">Year in Review image</span><button type="button" class="btn" onclick="closeYirShare()" aria-label="Close">✕</button></div>
+    <div class="yir-share-stage" id="yir-share-stage"></div>
+    <div class="yir-share-actions">
+      <button type="button" class="btn btn-accent" id="yir-share-dl" disabled>⬇ Download image</button>
+      <button type="button" class="btn" id="yir-share-native" style="display:none">📤 Share…</button>
+    </div>
+  </div>
+</div>
+
 <div id="top50-modal" class="t50-overlay" style="display:none" onclick="if(event.target===this)closeTop50()">
   <div class="t50-box" role="dialog" aria-modal="true" aria-labelledby="t50-title">
     <div class="t50-head">
@@ -3029,9 +3051,7 @@ scheduleStreakMidnightRefresh();
 // ─────────────────────────────────────────────────────────────────
 // Year in Review (top of the Charts tab)
 // ─────────────────────────────────────────────────────────────────
-const YIR_WALL_CAP = 24;           // covers shown before "Show all"
 let yirYear = null;                // null = the current year
-let yirExpanded = false;           // cover wall: false = first 24 only
 const yirPlayed = new Set();       // years whose intro has played this session
 let yirAnim = { raf: 0, countRaf: 0, finish: null };
 
@@ -3208,7 +3228,7 @@ function renderYearInReview() {
   }
 
   // ── cover wall ──
-  const shown = yirExpanded ? r.books : r.books.slice(0, YIR_WALL_CAP);
+  const shown = r.books;                         // every book finished that year
   const wallHtml = r.totalBooks ? `
       <div class="yir-section-title yir-wall-head">
         <span>📚 The Haul</span><small>${r.totalBooks} ${yirPlural(r.totalBooks, 'book', 'books')}, in the order you finished them</small>
@@ -3221,8 +3241,6 @@ function renderYearInReview() {
             ${isReread(b) ? '<span class="rr" title="Re-read">↻</span>' : ''}
           </div>`).join('')}
       </div>` : '';
-  const moreBtn = r.totalBooks > YIR_WALL_CAP
-    ? `<button type="button" class="btn" data-yir="more">${yirExpanded ? 'Show fewer' : `Show all ${r.totalBooks} books`}</button>` : '';
 
   // ── compare line ──
   let compare = '';
@@ -3255,7 +3273,7 @@ function renderYearInReview() {
     : `<div class="yir-empty">No books finished in ${year} yet. The saga is just beginning! ⚔️</div>`}
     ${streakHtml}
     ${wallHtml}
-    <div class="yir-actions">${moreBtn}<button type="button" class="btn" data-yir="replay">🔥 Replay</button></div>`;
+    <div class="yir-actions">${r.totalBooks ? '<button type="button" class="btn" data-yir="share">📸 Share image</button>' : ''}<button type="button" class="btn" data-yir="replay">🔥 Replay</button></div>`;
 
   host.onclick = e => {
     const el = e.target.closest('[data-yir]');
@@ -3266,11 +3284,10 @@ function renderYearInReview() {
         const j = years.indexOf(year) + (a === 'next' ? 1 : -1);
         if (j < 0 || j >= years.length) return;
         yirYear = years[j] === cur ? null : years[j];
-        yirExpanded = false;
         yirPlayed.add(years[j]);
         renderYearInReview();
         playYearInReviewIntro();
-      } else if (a === 'more') { yirExpanded = !yirExpanded; renderYearInReview(); }
+      } else if (a === 'share') openYirShare();
       else if (a === 'replay') playYearInReviewIntro();
       return;
     }
@@ -3278,6 +3295,279 @@ function renderYearInReview() {
     if (open) openEditModal(open.dataset.ref);   // (does nothing for read-only visitors)
   };
 }
+
+// ── Shareable image: the Year in Review drawn on a canvas, shown in a preview to download or share ──
+let yirShare = { blob: null, url: null, name: '', open: false, token: 0 };
+
+function shareImage(src) {
+  return new Promise(res => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';                   // a cover that blocks this is replaced by a title card, so the image can always be saved
+    const t = setTimeout(() => res(null), 9000);
+    img.onload = () => { clearTimeout(t); res(img.naturalWidth ? img : null); };
+    img.onerror = () => { clearTimeout(t); res(null); };
+    img.src = src;
+  });
+}
+
+function shareWrap(ctx, text, maxW, maxLines) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = '';
+  for (const w of words) {
+    const test = line ? line + ' ' + w : w;
+    if (ctx.measureText(test).width <= maxW || !line) line = test;
+    else { lines.push(line); line = w; }
+  }
+  if (line) lines.push(line);
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    let last = lines[maxLines - 1];
+    while (last.length > 1 && ctx.measureText(last + '…').width > maxW) last = last.slice(0, -1);
+    lines[maxLines - 1] = last.replace(/\s+$/, '') + '…';
+  }
+  // a single very long word
+  return lines.map(l => { while (l.length > 1 && ctx.measureText(l).width > maxW) l = l.slice(0, -2) + '…'; return l; });
+}
+
+function shareRound(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+function shareCover(ctx, img, x, y, w, h) {                    // fill the box, cropping like object-fit: cover
+  const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+  const sw = w / k, sh = h / k;
+  ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
+}
+
+async function buildYearImage(r, year) {
+  try { await Promise.all([document.fonts.load('700 40px Skranji'), document.fonts.ready]); } catch (e) { /* falls back to a serif */ }
+  const W = 1080, P = 56, GAP = 24;
+  const F = `'Skranji', Georgia, serif`;
+  const B = `system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif`;
+  const books = r.books;
+  const imgs = await Promise.all(books.map(b => shareImage(coverPath(b.coverUrl))));
+  const imgOf = new Map(books.map((b, i) => [b, imgs[i]]));
+
+  // tiles as plain text
+  const tiles = [];
+  if (r.bookOfYear) tiles.push({ cover: r.bookOfYear, label: 'Book of the Year', val: r.bookOfYear.title, sub: `${r.bookOfYear.author} · ${'★'.repeat(Math.round(r.bookOfYear.rating))}` });
+  if (r.biggest) tiles.push({ cover: r.biggest, label: 'Biggest tome', val: r.biggest.title, sub: `${r.biggest.pages.toLocaleString()} pages · ${r.biggest.author}` });
+  if (r.topGenre) tiles.push({ icon: '🎭', label: 'Favorite genre', val: r.topGenre.name, sub: `${r.topGenre.count} ${yirPlural(r.topGenre.count, 'book', 'books')}` });
+  if (r.topAuthor) tiles.push({ icon: '🖋', label: 'Most-read author', val: r.topAuthor.name, sub: `${r.topAuthor.count} books` });
+  if (r.bestMonth) tiles.push({ icon: '📅', label: 'Best month', val: MONTH_NAMES[r.bestMonth.month], sub: `${r.bestMonth.count} books · ${r.bestMonth.pages.toLocaleString()} pages` });
+  if (r.avgRating !== undefined) tiles.push({ icon: '⭐', label: 'Average rating', val: `${r.avgRating.toFixed(1)} / 5`, sub: `${r.fiveStar} five-star ${yirPlural(r.fiveStar, 'book', 'books')}` });
+  if (r.streak) {
+    const st = r.streak, pct = Math.round(st.daysRead / st.daysInRange * 100);
+    tiles.push({ icon: '⚔️', label: 'Days read', val: `${st.daysRead} / ${st.daysInRange}`, sub: `${pct}% of ${r.isCurrent ? 'the year so far' : 'the year'}` });
+    tiles.push({ icon: '🔥', label: 'Longest streak', val: `${st.longest} ${yirPlural(st.longest, 'day', 'days')}`, sub: 'within the year' });
+    if (st.badges.length) tiles.push({ icon: '🏆', label: 'Badges earned', val: `${st.badges.length} ${yirPlural(st.badges.length, 'badge', 'badges')}`, sub: st.badges.map(b => `${b.icon} ${b.name}`).join('  ·  ') });
+  }
+
+  // compare line
+  let cmp = null;
+  if (r.compare) {
+    const d = r.compare.diff, py = r.compare.prevYear;
+    const when = r.compare.sameTime ? `this time last year (${py})` : `in ${py}`;
+    cmp = d > 0 ? { hi: `▲ ${d} more ${yirPlural(d, 'book', 'books')}`, color: '#6af7c4', rest: ` than ${when}` }
+      : d < 0 ? { hi: `▼ ${-d} fewer ${yirPlural(-d, 'book', 'books')}`, color: '#f7a06a', rest: ` than ${when}` }
+      : { hi: '', color: '#e8d5a3', rest: `Right on pace with ${when}` };
+  }
+
+  const n = books.length;
+  const cols = n <= 6 ? 3 : n <= 12 ? 4 : n <= 24 ? 6 : n <= 48 ? 8 : 10;
+  const cgap = cols >= 8 ? 10 : 14;
+  const cw = Math.floor((W - 2 * P - cgap * (cols - 1)) / cols), ch = Math.round(cw * 1.5);
+  const tw = (W - 2 * P - GAP) / 2;
+  let seed = year * 9301 + 49297;
+  const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+
+  // One pass sizes the picture, the second pass draws it
+  function paint(ctx, H) {
+    seed = year * 9301 + 49297;
+    // background
+    const bg = ctx.createLinearGradient(0, 0, W * .6, H);
+    bg.addColorStop(0, '#2b1d14'); bg.addColorStop(.45, '#1b1a22'); bg.addColorStop(1, '#13151c');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    const glow = ctx.createRadialGradient(W / 2, 120, 20, W / 2, 120, 620);
+    glow.addColorStop(0, 'rgba(255,120,30,.28)'); glow.addColorStop(1, 'rgba(255,120,30,0)');
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, Math.min(H, 760));
+    for (let i = 0; i < 70; i++) {                              // embers
+      const x = rnd() * W, y = rnd() * H, rad = 1 + rnd() * 2.6;
+      ctx.fillStyle = `rgba(255,${150 + Math.floor(rnd() * 80)},60,${.12 + rnd() * .35})`;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill();
+    }
+    ctx.strokeStyle = '#6b5230'; ctx.lineWidth = 4; ctx.strokeRect(12, 12, W - 24, H - 24);
+
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#ff9a2a'; ctx.font = `700 28px ${F}`;
+    ctx.fillText('🔥  YEAR IN REVIEW', W / 2, 104);
+    ctx.save(); ctx.shadowColor = 'rgba(255,120,30,.7)'; ctx.shadowBlur = 24;
+    ctx.fillStyle = '#ffd27a'; ctx.font = `700 84px ${F}`;
+    ctx.fillText(`Your ${year} in Books`, W / 2, 196); ctx.restore();
+    let y = 226;
+    if (r.isCurrent) {
+      ctx.font = `700 22px ${F}`; const t = 'SO FAR THIS YEAR', tw2 = ctx.measureText(t).width + 40;
+      shareRound(ctx, W / 2 - tw2 / 2, y, tw2, 40, 20); ctx.fillStyle = 'rgba(255,154,42,.16)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,154,42,.5)'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#ffb35a'; ctx.fillText(t, W / 2, y + 28);
+    }
+    y = 320;
+    // big numbers
+    [[W * .27, r.totalBooks.toLocaleString(), `${yirPlural(r.totalBooks, 'BOOK', 'BOOKS')} CONQUERED`],
+     [W * .73, r.totalPages.toLocaleString(), `${yirPlural(r.totalPages, 'PAGE', 'PAGES')} DEVOURED`]].forEach(([cx, num, lab]) => {
+      const g = ctx.createLinearGradient(0, y, 0, y + 120);
+      g.addColorStop(0, '#ffc15a'); g.addColorStop(1, '#ff7a1c');
+      ctx.fillStyle = g; ctx.font = `700 124px ${F}`; ctx.fillText(num, cx, y + 110);
+      ctx.fillStyle = '#e8d5a3'; ctx.font = `700 24px ${F}`; ctx.fillText(lab, cx, y + 158);
+    });
+    y += 218;
+    if (cmp) {
+      ctx.font = `600 28px ${B}`;
+      const wHi = cmp.hi ? ctx.measureText(cmp.hi).width : 0, wRest = ctx.measureText(cmp.rest).width;
+      let x = W / 2 - (wHi + wRest) / 2; ctx.textAlign = 'left';
+      if (cmp.hi) { ctx.fillStyle = cmp.color; ctx.fillText(cmp.hi, x, y); x += wHi; }
+      ctx.fillStyle = '#e8d5a3'; ctx.fillText(cmp.rest, x, y); ctx.textAlign = 'center';
+      y += 44;
+    }
+    if (r.reReads) {
+      ctx.fillStyle = '#ffb35a'; ctx.font = `500 25px ${B}`;
+      ctx.fillText(`↻ ${r.reReads} of these ${yirPlural(r.reReads, 'was a re-read', 'were re-reads')} · ${r.newBooks} new ${yirPlural(r.newBooks, 'book', 'books')}`, W / 2, y);
+      y += 40;
+    }
+    y += 22;
+
+    // tiles, two to a row
+    ctx.textAlign = 'left';
+    for (let i = 0; i < tiles.length; i += 2) {
+      const row = tiles.slice(i, i + 2).map(t => {
+        const left = t.cover ? 24 + 72 + 20 : 24 + 56 + 14, maxW = tw - left - 22;
+        ctx.font = `700 34px ${F}`; const val = shareWrap(ctx, t.val, maxW, 2);
+        ctx.font = `500 22px ${B}`; const sub = shareWrap(ctx, t.sub, maxW, 2);
+        const h = Math.max(24 + 22 + 12 + val.length * 40 + 6 + sub.length * 28 + 22, t.cover ? 148 : 0);
+        return { t, val, sub, h, left };
+      });
+      const rh = Math.max(...row.map(c => c.h));
+      row.forEach((c, j) => {
+        const x = P + j * (tw + GAP);
+        shareRound(ctx, x, y, tw, rh, 14); ctx.fillStyle = 'rgba(14,15,20,.72)'; ctx.fill();
+        ctx.strokeStyle = '#4a3a24'; ctx.lineWidth = 2; ctx.stroke();
+        if (c.t.cover) {
+          const im = imgOf.get(c.t.cover);
+          ctx.save(); shareRound(ctx, x + 24, y + 20, 72, 108, 6); ctx.clip();
+          if (im) shareCover(ctx, im, x + 24, y + 20, 72, 108); else { ctx.fillStyle = '#262a38'; ctx.fillRect(x + 24, y + 20, 72, 108); }
+          ctx.restore();
+        } else { ctx.font = `40px ${B}`; ctx.fillStyle = '#fff'; ctx.fillText(c.t.icon, x + 24, y + 70); }
+        const tx = x + c.left;
+        ctx.fillStyle = '#9aa1b5'; ctx.font = `600 19px ${B}`; ctx.fillText(c.t.label.toUpperCase(), tx, y + 24 + 18);
+        ctx.fillStyle = '#ffd27a'; ctx.font = `700 34px ${F}`;
+        c.val.forEach((l, k) => ctx.fillText(l, tx, y + 24 + 22 + 12 + 32 + k * 40));
+        ctx.fillStyle = '#9aa1b5'; ctx.font = `500 22px ${B}`;
+        c.sub.forEach((l, k) => ctx.fillText(l, tx, y + 24 + 22 + 12 + c.val.length * 40 + 24 + k * 28));
+      });
+      y += rh + GAP;
+    }
+
+    // the haul: every cover
+    y += 14;
+    ctx.fillStyle = '#e8d5a3'; ctx.font = `700 32px ${F}`; ctx.textAlign = 'left';
+    ctx.fillText('📚 THE HAUL', P, y + 30);
+    ctx.fillStyle = '#9aa1b5'; ctx.font = `500 24px ${B}`; ctx.textAlign = 'right';
+    ctx.fillText(`${n} ${yirPlural(n, 'book', 'books')}, in the order finished`, W - P, y + 30);
+    y += 62;
+    for (let i = 0; i < n; i += cols) {
+      const rowBooks = books.slice(i, i + cols);
+      const rowW = rowBooks.length * cw + (rowBooks.length - 1) * cgap;
+      let x = P + (W - 2 * P - rowW) / 2;
+      rowBooks.forEach(b => {
+        const im = imgOf.get(b), five = b.rating >= 5;
+        ctx.save(); shareRound(ctx, x, y, cw, ch, 8); ctx.clip();
+        if (im) shareCover(ctx, im, x, y, cw, ch);
+        else {
+          ctx.fillStyle = '#262a38'; ctx.fillRect(x, y, cw, ch);
+          const fs = Math.max(13, Math.round(cw * .13));
+          ctx.fillStyle = '#e8d5a3'; ctx.font = `600 ${fs}px ${B}`; ctx.textAlign = 'center';
+          shareWrap(ctx, b.title, cw - 14, 6).forEach((l, k) => ctx.fillText(l, x + cw / 2, y + 24 + k * (fs + 4)));
+        }
+        ctx.restore();
+        shareRound(ctx, x, y, cw, ch, 8); ctx.lineWidth = five ? 3 : 1.5; ctx.strokeStyle = five ? '#e9c155' : '#4a3a24'; ctx.stroke();
+        if (five && cw >= 80) {
+          ctx.fillStyle = 'rgba(15,17,23,.85)'; ctx.beginPath(); ctx.arc(x + cw - 16, y + 16, 12, 0, 7); ctx.fill();
+          ctx.fillStyle = '#f5c842'; ctx.font = `700 16px ${B}`; ctx.textAlign = 'center'; ctx.fillText('★', x + cw - 16, y + 22);
+        }
+        if (isReread(b) && cw >= 80) {
+          ctx.fillStyle = 'rgba(15,17,23,.85)'; ctx.beginPath(); ctx.arc(x + 16, y + ch - 16, 12, 0, 7); ctx.fill();
+          ctx.fillStyle = '#ffb35a'; ctx.font = `700 16px ${B}`; ctx.textAlign = 'center'; ctx.fillText('↻', x + 16, y + ch - 10);
+        }
+        x += cw + cgap;
+      });
+      y += ch + cgap;
+    }
+    y += 24;
+    ctx.textAlign = 'center'; ctx.fillStyle = '#c4a55a'; ctx.font = `700 30px ${F}`;
+    ctx.fillText('⚔️  Biblio the Barbarian', W / 2, y + 30);
+    return y + 30 + 56;
+  }
+
+  const probe = document.createElement('canvas'); probe.width = W; probe.height = 10;
+  const H = Math.ceil(paint(probe.getContext('2d'), 4000));
+  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  paint(canvas.getContext('2d'), H);
+  const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+  if (!blob) throw new Error('The browser could not create the image');
+  return blob;
+}
+
+function closeYirShare() {
+  yirShare.open = false;
+  yirShare.token++;
+  const m = document.getElementById('yir-share-modal');
+  if (m) m.style.display = 'none';
+  if (yirShare.url) { URL.revokeObjectURL(yirShare.url); yirShare.url = null; }
+  yirShare.blob = null;
+}
+
+async function openYirShare() {
+  const year = currentYirYear();
+  const r = computeYearReview(allBooks, year, new Date(), readingLogReady ? readingDays : null);
+  if (!r.totalBooks) return;
+  const modal = document.getElementById('yir-share-modal');
+  const stage = document.getElementById('yir-share-stage');
+  const dl = document.getElementById('yir-share-dl');
+  const nat = document.getElementById('yir-share-native');
+  document.getElementById('yir-share-title').textContent = `Your ${year} in Books`;
+  stage.innerHTML = '<div class="msg">⚔️ Forging your image…</div>';
+  dl.disabled = true; nat.style.display = 'none';
+  modal.style.display = 'flex';
+  yirShare.open = true;
+  const token = ++yirShare.token;
+  try {
+    const blob = await buildYearImage(r, year);
+    if (token !== yirShare.token) return;                    // closed or restarted while building
+    if (yirShare.url) URL.revokeObjectURL(yirShare.url);
+    yirShare.blob = blob; yirShare.url = URL.createObjectURL(blob);
+    yirShare.name = `biblio-year-in-review-${year}.png`;
+    stage.innerHTML = `<img src="${yirShare.url}" alt="Your ${year} Year in Review">`;
+    dl.disabled = false;
+    dl.onclick = () => {
+      const a = document.createElement('a');
+      a.href = yirShare.url; a.download = yirShare.name;
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+    // On a phone or tablet the share sheet is the easy way to save to Photos or post it
+    const file = new File([blob], yirShare.name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia('(pointer: coarse)').matches) {
+      nat.style.display = '';
+      nat.onclick = () => navigator.share({ files: [file], title: `My ${year} in Books` }).catch(() => {});
+    }
+  } catch (err) {
+    if (token !== yirShare.token) return;
+    stage.innerHTML = `<div class="msg">Could not build the image: ${esc(err.message)}</div>`;
+  }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && yirShare.open) closeYirShare(); });
 
 // ── intro: count-up numbers + fire and embers ──
 function stopYirAnim() {
