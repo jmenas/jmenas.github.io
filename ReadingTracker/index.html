@@ -1023,7 +1023,58 @@
     .mhall-count b { color: var(--tc, #e8d5a3); }
     .mhall-body.collapsed { display: none; }
 
-    .streak-next { margin-top: .9rem; }
+    /* ── Streak stage: one centred column over a faded daily background ── */
+    .streak-card {
+      position: relative; isolation: isolate; background: none; border: none; box-shadow: none; border-radius: 0;
+      padding: .5rem 0 1.25rem; margin-bottom: .5rem;
+    }
+    .streak-bg {
+      position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: .32;
+      background-size: cover; background-position: center; background-repeat: no-repeat;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 26%, #000 74%, transparent 100%), linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image: linear-gradient(to bottom, transparent 0, #000 26%, #000 74%, transparent 100%), linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
+      mask-composite: intersect;
+    }
+    .streak-col { position: relative; max-width: 440px; margin: 0 auto; text-align: center; padding: 0 .5rem; }
+    .streak-col .streak-main { justify-content: center; }
+    .streak-col .streak-sub { text-align: center; margin-top: .5rem; }
+    .streak-col .streak-stats { justify-content: center; }
+    .streak-calwrap { max-width: 420px; margin: 1.1rem auto 0; }
+    .streak-calwrap .cal-day .sword { font-size: 1.5rem; }
+    .streak-calwrap .streak-cal-toggle { margin: .55rem auto 0; justify-content: center; }
+
+    /* the monster: no box, edges feathered into the background, a soft tier-coloured glow behind it */
+    .monster-wrap { position: relative; width: min(100%, 420px); margin: .6rem auto 0; }
+    .monster-wrap::before {
+      content: ''; position: absolute; inset: -4% -8%; z-index: 0; pointer-events: none;
+      background: radial-gradient(closest-side, var(--tg), transparent 72%);
+    }
+    .monster-wrap.is-slain::before { opacity: 0; }
+    .monster-wrap.tier-legendary:not(.is-slain)::before { animation: m-glowpulse 2.2s ease-in-out infinite alternate; }
+    @keyframes m-glowpulse { from { opacity: .5; } to { opacity: 1; } }
+    .monster-btn {
+      z-index: 1; border: none; border-radius: 0; background: transparent; box-shadow: none;
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 16%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 14%, #000 86%, transparent 100%);
+      -webkit-mask-composite: source-in;
+      mask-image: linear-gradient(to right, transparent 0, #000 16%, #000 84%, transparent 100%), linear-gradient(to bottom, transparent 0, #000 14%, #000 86%, transparent 100%);
+      mask-composite: intersect;
+    }
+    .monster-btn:hover:not(:disabled) { box-shadow: none; transform: none; filter: brightness(1.1); }
+    .monster-btn:focus-visible { outline: none; }
+    .monster-btn:focus-visible .monster-hint { color: #fff; text-decoration: underline; }
+    .monster-btn.slain { border: none; box-shadow: none; }
+    .monster-btn.tier-legendary:not(.slain):not(.hit) { animation: none; }
+    .monster-tier {
+      position: relative; top: auto; left: auto; z-index: 2; display: block; width: fit-content; margin: 0 auto -.95rem;
+    }
+    .monster-btn.slain + .monster-cap { margin-top: .2rem; }
+    .monster-hint {
+      bottom: 6%; padding: 0 .5rem; background: none; font-size: 1.3rem;
+      text-shadow: 0 2px 8px #000, 0 0 16px rgba(0,0,0,.95);
+    }
+    .monster-cap { text-align: center; position: relative; z-index: 1; }
+    .streak-next { max-width: 420px; margin: .9rem auto 0; }
     .streak-next-label { font-size: .78rem; color: var(--muted); margin-bottom: .3rem; display: flex; justify-content: space-between; gap: .5rem; }
     .streak-next-track { height: 6px; background: var(--surface2); border-radius: 99px; overflow: hidden; }
     .streak-next-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffd27a, #ff7a2a); transition: width .6s ease; }
@@ -2516,6 +2567,7 @@ const STREAK_MILESTONES = [
   { days: 2000, name: 'Undying Saga',     icon: '♾️', tier: 4 },
 ];
 
+let streakExpanded = false;       // false = this week only, true = the whole month with back/forward
 let streakView = null;            // { y, m0 } while browsing another month; null = this month
 let streakSaveChain = Promise.resolve();
 
@@ -2562,6 +2614,25 @@ function buildCalendarCells(year, month0, daysSet, today, editable = true) {
   return html;
 }
 
+// The seven days (Sunday to Saturday) of the week that contains today
+function buildWeekCells(daysSet, today, editable = true) {
+  const [ty, tm, td] = today.split('-').map(Number);
+  const t = new Date(ty, tm - 1, td);
+  let html = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<div class="cal-dow">${d}</div>`).join('');
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(t.getFullYear(), t.getMonth(), t.getDate() - t.getDay() + i);
+    const key = dateKey(d);
+    const marked = daysSet.has(key), future = key > today;
+    const inner = `<span class="n">${d.getDate()}</span>${marked ? '<span class="sword">⚔️</span>' : ''}`;
+    const cls = `cal-day${marked ? ' marked' : ''}${key === today ? ' today' : ''}${future ? ' future' : ''}`;
+    const label = `${MONTH_NAMES[d.getMonth()]} ${d.getDate()}${marked ? ', read' : ''}`;
+    html += editable
+      ? `<button type="button" class="${cls}" data-streak="day" data-key="${key}" ${future ? 'disabled' : ''} aria-pressed="${marked}" aria-label="${label}">${inner}</button>`
+      : `<div class="${cls} static" aria-label="${label}">${inner}</div>`;
+  }
+  return html;
+}
+
 // ── Daily monster ──
 // The files live in the ReadingTracker/monsters/small folder (600px copies). A site can't list a folder, so new monsters are added here.
 const MONSTERS = [
@@ -2582,12 +2653,32 @@ function activeCatalog() { return monsterSupport && monsterCatalog && monsterCat
 function monsterById(id) { return activeCatalog().find(m => m.id === id) || { id, name: id, tier: 'common', src: monsterSrc(id) }; }
 
 // One monster per day, picked by scrambling the date. Reloading the page shows the same one until it is slain.
+function hashKey(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  h ^= h >>> 16; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16;
+  return h >>> 0;
+}
 function monsterFor(key, list) {
   list = list && list.length ? list : MONSTERS;
-  let h = 2166136261;
-  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
-  h ^= h >>> 16; h = Math.imul(h, 2246822507); h ^= h >>> 13; h = Math.imul(h, 3266489909); h ^= h >>> 16;
-  return list[(h >>> 0) % list.length];
+  return list[hashKey(key) % list.length];
+}
+
+// ── Daily background ──
+// One scene per day behind the streak area, picked from the date so every device shows the same one, never
+// the same as yesterday's. Files: ReadingTracker/backgrounds/background01.jpg ... Raise the count when you add more.
+const BACKGROUND_COUNT = 25;
+function backgroundFor(key) {
+  // Walk forward over the last 20 days so a day is never the same as the day before it,
+  // even when that day was itself nudged to avoid a repeat. Every device walks the same path.
+  const [y, m, d] = key.split('-').map(Number);
+  let prev = -1, pick = 0;
+  for (let back = 20; back >= 0; back--) {
+    pick = hashKey('bg:' + dateKey(new Date(y, m - 1, d - back))) % BACKGROUND_COUNT;
+    if (pick === prev) pick = (pick + 1) % BACKGROUND_COUNT;
+    prev = pick;
+  }
+  return `backgrounds/background${pad2(pick + 1)}.jpg`;
 }
 
 // What the tile should show today: the monster the sheet chose, a "finding" placeholder while we wait for it,
@@ -2681,7 +2772,6 @@ function renderStreak() {
   const next = STREAK_MILESTONES.find(m => m.days > current);
   const nowD = new Date();
   const view = streakView || { y: nowD.getFullYear(), m0: nowD.getMonth() };
-  const collapsed = (() => { try { return localStorage.getItem(STREAK_CAL_KEY) === 'collapsed'; } catch (e) { return false; } })();
 
   const sub = !isOwner
     ? (markedToday ? 'Read today. The fire burns on.' : '')
@@ -2709,11 +2799,11 @@ function renderStreak() {
           ? `Today is logged, but <b>${esc(mon.name)}</b> (${tl}) still lurks. Strike it down!`
           : `<b>${esc(mon.name)}</b> (${tl}) blocks your path! Click to strike it down.`;
       monsterHtml = `
-        <div class="monster-wrap">
+        <div class="monster-wrap tier-${tier}${slain ? ' is-slain' : ''}">
+          <span class="monster-tier">${tl}</span>
           <button type="button" class="monster-btn tier-${tier}${slain ? ' slain' : ''}" data-streak="today" ${slain ? 'disabled' : ''}
                   aria-label="${slain ? esc(mon.name) + ' defeated. Today\'s reading is logged.' : 'Strike down the ' + tl + ' ' + esc(mon.name) + ' to log today\'s reading'}">
             <img src="${esc(mon.src)}" alt="${esc(mon.name)}" onerror="this.onerror=null;this.style.visibility='hidden'">
-            <span class="monster-tier">${tl}</span>
             <span class="monster-hint">⚔️ Strike!</span>
             <span class="monster-stamp">SLAIN</span>
           </button>
@@ -2727,35 +2817,37 @@ function renderStreak() {
         <div class="streak-next-track"><div class="streak-next-fill" style="width:${Math.min(100, current / next.days * 100)}%"></div></div>
       </div>` : '';
 
-  host.innerHTML = `
-    <div class="streak-body">
-      <div class="streak-left">
-        <div class="streak-main">
-          <div class="streak-flame">🔥</div>
-          <div>
-            <div class="streak-num">${current.toLocaleString()}</div>
-            <div class="streak-label">Day Reading Streak</div>
-          </div>
-        </div>
-        <div class="streak-sub">${sub}</div>
+  const statsHtml = `
         <div class="streak-stats">
           <div>Best streak <b>${best.toLocaleString()}</b></div>
           <div>Days read <b>${readingDays.size.toLocaleString()}</b></div>
+        </div>`;
+  const calHtml = streakExpanded
+    ? `<div class="cal-nav">
+         <button type="button" data-streak="prev" aria-label="Previous month">‹</button>
+         <div class="cal-title">${MONTH_NAMES[view.m0]} ${view.y}</div>
+         <button type="button" data-streak="next" aria-label="Next month" ${streakView ? '' : 'disabled'}>›</button>
+       </div>
+       <div class="cal-grid">${buildCalendarCells(view.y, view.m0, readingDays, today, isOwner)}</div>
+       ${statsHtml}
+       <button type="button" class="streak-cal-toggle" data-streak="cal" aria-expanded="true">▴ Show this week only</button>`
+    : `<div class="cal-grid cal-week">${buildWeekCells(readingDays, today, isOwner)}</div>
+       <button type="button" class="streak-cal-toggle" data-streak="cal" aria-expanded="false">📅 Show whole month ▾</button>`;
+
+  host.innerHTML = `
+    <div class="streak-bg" style="background-image:url('${backgroundFor(today)}')" aria-hidden="true"></div>
+    <div class="streak-col">
+      <div class="streak-main">
+        <div class="streak-flame">🔥</div>
+        <div>
+          <div class="streak-num">${current.toLocaleString()}</div>
+          <div class="streak-label">Day Reading Streak</div>
         </div>
-        ${monsterHtml}
-        ${nextHtml}
       </div>
-      <div class="streak-right">
-        <button type="button" class="streak-cal-toggle" data-streak="cal">📅 Calendar <span>${collapsed ? '▸' : '▾'}</span></button>
-        <div class="streak-cal${collapsed ? ' collapsed' : ''}">
-          <div class="cal-nav">
-            <button type="button" data-streak="prev" aria-label="Previous month">‹</button>
-            <div class="cal-title">${MONTH_NAMES[view.m0]} ${view.y}</div>
-            <button type="button" data-streak="next" aria-label="Next month" ${streakView ? '' : 'disabled'}>›</button>
-          </div>
-          <div class="cal-grid">${buildCalendarCells(view.y, view.m0, readingDays, today, isOwner)}</div>
-        </div>
-      </div>
+      ${isOwner ? '' : `<div class="streak-sub">${sub}</div>`}
+      ${monsterHtml}
+      ${nextHtml}
+      <div class="streak-calwrap">${calHtml}</div>
     </div>`;
 
   host.onclick = e => {
@@ -2771,7 +2863,8 @@ function renderStreak() {
       streakView = (d.getFullYear() === cur.getFullYear() && d.getMonth() === cur.getMonth()) ? null : { y: d.getFullYear(), m0: d.getMonth() };
       renderStreak();
     } else if (a === 'cal') {
-      try { localStorage.setItem(STREAK_CAL_KEY, collapsed ? 'open' : 'collapsed'); } catch (e2) {}
+      streakExpanded = !streakExpanded;
+      if (!streakExpanded) streakView = null;            // coming back to the week always shows the current one
       renderStreak();
     }
   };
