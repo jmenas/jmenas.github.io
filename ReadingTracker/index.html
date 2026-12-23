@@ -919,6 +919,22 @@
     .streak-body { display: grid; grid-template-columns: 1fr; gap: 1rem; }
     @media (min-width: 820px) { .streak-body { grid-template-columns: 1fr minmax(340px, 430px); gap: 1.75rem; align-items: start; } }
     .streak-main { display: flex; align-items: center; gap: .9rem; }
+    /* Animated campfire flame for the streak card (a 5-frame sprite sheet, stepped in a shuffled order) */
+    .flame-sprite {
+      display: inline-block; width: 4rem; aspect-ratio: 150 / 194; margin: -.6rem -.25rem -.4rem; font-size: 0; flex: none;
+      background: url(ui/flame-sprite.webp) 0 0 / 500% 100% no-repeat;
+      animation: flame-frames 3.08s step-end infinite, streak-flicker 1.6s ease-in-out infinite alternate;
+    }
+    @keyframes flame-frames {
+      0.00% { background-position-x: 0%; }   6.17% { background-position-x: 50%; }  11.69% { background-position-x: 25%; }
+      18.51% { background-position-x: 75%; } 23.38% { background-position-x: 50%; } 28.25% { background-position-x: 100%; }
+      33.12% { background-position-x: 25%; } 39.29% { background-position-x: 0%; }  44.16% { background-position-x: 75%; }
+      49.68% { background-position-x: 25%; } 54.55% { background-position-x: 100%; } 59.42% { background-position-x: 50%; }
+      66.23% { background-position-x: 0%; }  73.05% { background-position-x: 25%; } 77.92% { background-position-x: 75%; }
+      83.44% { background-position-x: 100%; } 88.31% { background-position-x: 50%; } 95.13% { background-position-x: 25%; }
+      100% { background-position-x: 0%; }
+    }
+    @media (prefers-reduced-motion: reduce) { .flame-sprite { animation: none; background-position-x: 50%; } }  /* a still flame (frame 3) */
     .streak-flame { font-size: 3.1rem; line-height: 1; filter: drop-shadow(0 0 10px rgba(255,120,30,.7)); animation: streak-flicker 1.6s ease-in-out infinite alternate; }
     .streak-num {
       font-family: 'Skranji', serif; font-size: clamp(2.9rem, 13vw, 4.4rem); line-height: 1;
@@ -2781,7 +2797,7 @@ function renderStreak() {
   if (!readingLogReady) {
     host.innerHTML = `
       <div class="streak-main">
-        <div class="streak-flame">🔥</div>
+        <div class="flame-sprite" role="img" aria-label="Streak flame"></div>
         <div>
           <div class="streak-label">Reading Streak</div>
           <div class="streak-sub">The reading log isn't connected yet. Update your Google Apps Script with the latest code, redeploy, then tap ↻.${readingLogError ? ` (${esc(readingLogError)})` : ''}</div>
@@ -2862,7 +2878,7 @@ function renderStreak() {
     <div class="streak-bg" style="background-image:url('${backgroundFor(today)}')" aria-hidden="true"></div>
     <div class="streak-col">
       <div class="streak-main">
-        <div class="streak-flame">🔥</div>
+        <div class="flame-sprite" role="img" aria-label="Streak flame"></div>
         <div>
           <div class="streak-num">${current.toLocaleString()}</div>
           <div class="streak-label">Day Reading Streak</div>
