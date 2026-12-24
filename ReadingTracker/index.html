@@ -610,40 +610,79 @@
     @media (max-width: 600px) {
       .reading-grid { grid-template-columns: repeat(2, 1fr); }
     }
+    /* Cover-only book cards (Currently Reading + To Be Read) */
     .book-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      transition: border-color .2s, transform .15s;
+      position: relative;
+      container-type: inline-size;
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 14px;
+      background: var(--surface2);
+      box-shadow: 0 8px 18px rgba(0,0,0,.55), 0 2px 5px rgba(0,0,0,.5);
+      cursor: pointer;
+      transition: transform .28s cubic-bezier(.2,.8,.3,1.2), border-color .2s, box-shadow .2s;
     }
-    .book-card:hover { border-color: var(--accent); transform: translateY(-2px); }
     .book-card-cover {
       width: 100%;
       aspect-ratio: 2/3;
       object-fit: cover;
       background: var(--surface2);
       display: block;
-      flex-shrink: 0;
+      border-radius: 13px;
     }
     .book-card-cover.placeholder {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 2.5rem;
-      color: var(--border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2.5rem; color: var(--border);
     }
-    .book-card-body {
-      padding: .75rem;
-      display: flex;
-      flex-direction: column;
-      gap: .35rem;
-      flex: 1;
+    /* page-count ribbon, hanging off the left edge */
+    .page-ribbon {
+      position: absolute; left: -7%; bottom: 13%; z-index: 3;
+      width: 50%; aspect-ratio: 120 / 41;
+      background: url(UI/page-ribbon.png) center / 100% 100% no-repeat;
+      filter: drop-shadow(0 2px 3px rgba(0,0,0,.6));
+      display: flex; align-items: center; justify-content: center;
+      padding-right: 7%;
+      font-family: 'Skranji', serif; font-size: .72rem; font-size: 6.3cqw; line-height: 1;
+      color: #4a1d0a; text-shadow: 0 1px 0 rgba(255,236,190,.45);
+      white-space: nowrap; pointer-events: none;
     }
-    .book-card .book-title { font-weight: 600; font-size: .88rem; line-height: 1.35; }
-    .book-card .book-author { font-size: .75rem; color: var(--muted); }
+    /* drifting embers, only while hovered */
+    .embers { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+    .embers i {
+      position: absolute; bottom: 4%; left: var(--x, 50%);
+      width: 4px; height: 4px; border-radius: 50%;
+      background: radial-gradient(circle, #fff3b0 0%, #ffb23a 45%, #ff5a14 100%);
+      box-shadow: 0 0 6px 1px rgba(255,140,40,.85);
+      opacity: 0;
+    }
+    .embers i:nth-child(1) { --x: 12%; --dx: 14px;  --d: 2.6s; --s: 0s; }
+    .embers i:nth-child(2) { --x: 28%; --dx: -12px; --d: 3.1s; --s: .7s; }
+    .embers i:nth-child(3) { --x: 42%; --dx: 10px;  --d: 2.4s; --s: 1.3s; }
+    .embers i:nth-child(4) { --x: 58%; --dx: -16px; --d: 3.3s; --s: .3s; }
+    .embers i:nth-child(5) { --x: 72%; --dx: 12px;  --d: 2.8s; --s: 1.8s; }
+    .embers i:nth-child(6) { --x: 86%; --dx: -10px; --d: 2.5s; --s: 1.0s; }
+    .embers i:nth-child(7) { --x: 50%; --dx: 18px;  --d: 3.4s; --s: 2.1s; }
+    @keyframes ember-rise {
+      0%   { transform: translate(0,0) scale(1); opacity: 0; }
+      12%  { opacity: .95; }
+      100% { transform: translate(var(--dx), -120px) scale(.2); opacity: 0; }
+    }
+    @keyframes card-glow {
+      0%, 100% { box-shadow: 0 12px 24px rgba(0,0,0,.6), 0 0 6px 1px rgba(255,190,60,.45); }
+      50%      { box-shadow: 0 12px 24px rgba(0,0,0,.6), 0 0 20px 5px rgba(255,190,60,.85); }
+    }
+    @media (hover: hover) {
+      .book-card:hover:not(.tbr-chosen):not(.tbr-ghost) {
+        transform: scale(1.08) rotate(3deg);
+        border-color: #f2b632;
+        z-index: 5;
+        animation: card-glow 1.3s ease-in-out infinite;
+      }
+      .book-card:hover:not(.tbr-chosen):not(.tbr-ghost) .embers i { animation: ember-rise var(--d) ease-out var(--s) infinite; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .book-card:hover { transform: none !important; animation: none !important; box-shadow: 0 0 14px 3px rgba(255,190,60,.7) !important; }
+      .embers { display: none; }
+    }
 
     /* ── To Be Read: drag-and-drop ordering ───────────────────── */
     .tbr-hint { font-size: .78rem; color: var(--muted); margin: -.4rem 0 .9rem; }
@@ -4373,15 +4412,9 @@ function renderCurrentlyReading() {
   section.style.display = '';
   const grid = document.getElementById('currently-reading-grid');
   grid.innerHTML = books.map(b => `
-    <div class="book-card" style="cursor:pointer" data-ref="${esc(editRef(b))}">
+    <div class="book-card" title="${esc(b.title)}" data-ref="${esc(editRef(b))}">
       ${bookCardCover(b)}
-      <div class="book-card-body">
-        <div class="book-title">${esc(b.title)}${rereadTag(b)}</div>
-        <div class="book-author">${esc(b.author)}</div>
-        ${b.genre ? `<span class="badge">${esc(b.genre)}</span>` : ''}
-        ${b.pages ? `<small style="color:var(--muted)">${b.pages} pages</small>` : ''}
-        <small class="owner-only" style="color:var(--accent);font-size:.72rem;margin-top:.1rem">✏ Click to edit</small>
-      </div>
+      ${cardExtras(b)}
     </div>
   `).join('');
   grid.onclick = e => {
@@ -4417,16 +4450,10 @@ function renderUpNext() {
   section.style.display = '';
   const grid = document.getElementById('up-next-grid');
   grid.innerHTML = books.map((b, i) => `
-    <div class="book-card tbr-card" data-ref="${esc(editRef(b))}">
+    <div class="book-card tbr-card" title="${esc(b.title)}" data-ref="${esc(editRef(b))}">
       <span class="tbr-num">${i + 1}</span>
       ${bookCardCover(b)}
-      <div class="book-card-body">
-        <div class="book-title">${esc(b.title)}${rereadTag(b)}</div>
-        <div class="book-author">${esc(b.author)}</div>
-        ${b.genre ? `<span class="badge">${esc(b.genre)}</span>` : ''}
-        ${b.pages ? `<small style="color:var(--muted)">${b.pages} pages</small>` : ''}
-        <small class="owner-only" style="color:var(--accent);font-size:.72rem;margin-top:.1rem">✏ Click to edit</small>
-      </div>
+      ${cardExtras(b)}
     </div>
   `).join('');
   grid.onclick = e => {
@@ -4783,6 +4810,12 @@ function addToTop50(key, title) {
 }
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && t50Open) closeTop50(); });
+
+// Page ribbon + hover embers that sit on top of a card's cover.
+function cardExtras(b) {
+  return (b.pages ? `<span class="page-ribbon">${b.pages} pgs</span>` : '') +
+    '<span class="embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>';
+}
 
 // Renders a cover img for a book card, always using the local covers folder.
 function bookCardCover(b) {
