@@ -2773,7 +2773,10 @@ const MONSTERS = [
   ['medusa', 'Medusa'], ['beholder', 'Beholder'], ['cerberus', 'Cerberus'], ['graboid', 'Graboid'], ['predator', 'Predator'],
   ['frankenstein', 'Frankenstein'], ['minotaur', 'Minotaur'], ['cyclops', 'Cyclops'], ['lagooncreature', 'Lagoon Creature'],
   ['rancor', 'Rancor'], ['sasquatch', 'Sasquatch'], ['hydra', 'Hydra'], ['killerplant', 'Killer Plant'], ['trex', 'T-Rex'],
-  ['manticore', 'Manticore'], ['owlbear', 'Owlbear'], ['gremlin', 'Gremlin'], ['mummy', 'Mummy'], ['griffon', 'Griffon']
+  ['manticore', 'Manticore'], ['owlbear', 'Owlbear'], ['gremlin', 'Gremlin'], ['mummy', 'Mummy'], ['griffon', 'Griffon'],
+  ['kraken', 'Kraken'], ['spiderqueen', 'Spider Queen'], ['snowqueen', 'Snow Queen'], ['sandworm', 'Sandworm'], ['wraith', 'Wraith'],
+  ['treant', 'Treant'], ['werewolf', 'Werewolf'], ['grendel', 'Grendel'], ['gargoyle', 'Gargoyle'], ['martian', 'Martian'],
+  ['centaur', 'Centaur'], ['yeti', 'Yeti'], ['rodentofunusualsize', 'Rodent of Unusual Size']
 ].map(([id, name]) => ({ id, name, tier: 'common', src: monsterSrc(id) }));
 function monsterSrc(id) { return `monsters/small/monster-${id}.jpeg`; }
 const TIER_META = { common: { label: 'Common' }, uncommon: { label: 'Uncommon' }, rare: { label: 'Rare' }, legendary: { label: 'Legendary' } };
