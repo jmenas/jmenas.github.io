@@ -504,6 +504,19 @@
       position: relative;
       z-index: 10;
     }
+    /* glowing crack divider sitting behind the tab buttons */
+    .tabs::before {
+      content: ''; position: absolute; z-index: -1; pointer-events: none;
+      left: 0; right: 0; top: 100%; transform: translateY(-62%);  /* the glowing line sits on the seam between the header art and the page below */
+      aspect-ratio: 1311 / 153;
+      background: url(UI/crack-divider.webp) center / 100% 100% no-repeat;
+    }
+    /* sparks and embers drifting up from the crack (same box as the crack image) */
+    .crack-embers {
+      position: absolute; z-index: -1; pointer-events: none; display: block;
+      left: 0; right: 0; top: 100%; transform: translateY(-62%);
+      width: 100%; aspect-ratio: 1311 / 153;
+    }
     .tab-btn {
       flex: 1;
       display: flex;
@@ -519,7 +532,18 @@
       white-space: nowrap;
       transition: color .2s, border-color .2s;
     }
-    .tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+    .tab-btn { position: relative; }
+    .tab-btn.active { color: var(--text); }
+    /* active tab marker: a soft ember glow behind the icon */
+    .tab-btn.active::after {
+      content: ''; position: absolute; left: 50%; top: 50%; z-index: -1; pointer-events: none;
+      width: 8.5rem; height: 6.5rem; transform: translate(-50%, -50%);
+      background: radial-gradient(closest-side, rgba(255,196,90,.55) 0%, rgba(255,120,30,.28) 48%, rgba(255,90,20,0) 100%);
+      animation: tab-glow 2.6s ease-in-out infinite alternate;
+    }
+    @keyframes tab-glow { from { opacity: .65; transform: translate(-50%, -50%) scale(.95); } to { opacity: 1; transform: translate(-50%, -50%) scale(1.06); } }
+    @media (max-width: 480px) { .tab-btn.active::after { width: 5.6rem; height: 4.4rem; } }
+    @media (prefers-reduced-motion: reduce) { .tab-btn.active::after { animation: none; } }
     .tab-btn:hover:not(.active) { color: var(--text); }
     .tab-icon {
       width: 70px;
@@ -537,6 +561,8 @@
 
     .tab-panel { display: none; }
     .tab-panel.active { display: block; }
+    /* Books / Charts / Achievements: content blocks sit in front of the crack, with a little room above them */
+    .tab-panel:not(#tab-dashboard) { position: relative; z-index: 11; padding-top: 2.6rem; }
 
     /* ── Top Ten List ─────────────────────────────────────────── */
     .top-ten-list {
@@ -1094,7 +1120,7 @@
     body { overflow-x: clip; }
     main, main.hero-active { overflow-x: visible; }
     .streak-col { position: relative; max-width: 440px; margin: 0 auto; text-align: center; padding: 0 .5rem; }
-    .streak-col .streak-main { justify-content: center; }
+    .streak-col .streak-main { justify-content: center; margin-top: 2rem; }
     .streak-main .streak-text { text-align: left; }
     .streak-main .streak-text .streak-label { margin-top: .15rem; }
     .streak-col .streak-sub { text-align: center; margin-top: .5rem; }
@@ -1584,6 +1610,7 @@
 
     <!-- Tabs -->
     <div class="tabs">
+      <canvas id="crack-embers" class="crack-embers" aria-hidden="true"></canvas>
       <button class="tab-btn active" onclick="switchTab('dashboard')"><img src="home-icon.png" class="tab-icon" alt="Dashboard" /></button>
       <button class="tab-btn" onclick="switchTab('books')"><img src="books-icon.png" class="tab-icon" alt="Books" /></button>
       <button class="tab-btn" onclick="switchTab('charts')"><img src="charts-icon.png" class="tab-icon" alt="Charts" /></button>
@@ -5684,6 +5711,89 @@ function loadDemo() {
   document.getElementById('config-panel').style.display = 'none';
   showEmptyState(false);
 }
+
+// ─────────────────────────────────────────────────────────────────
+// Sparks & embers rising from the crack divider
+// ─────────────────────────────────────────────────────────────────
+(function crackEmbers() {
+  const cv = document.getElementById('crack-embers');
+  if (!cv || !cv.getContext) return;
+  const ctx = cv.getContext('2d');
+  const reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  const CRACK_Y = 0.64;            // where the glowing line sits inside the image (fraction of height)
+  let W = 0, H = 0, parts = [], raf = 0, last = 0, onScreen = true, emberAcc = 0, sparkAcc = 0;
+
+  // one soft glowing dot, drawn once and reused
+  const dot = document.createElement('canvas'); dot.width = dot.height = 32;
+  { const g = dot.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, 'rgba(255,246,200,1)'); gr.addColorStop(.3, 'rgba(255,178,58,.9)');
+    gr.addColorStop(.65, 'rgba(255,100,20,.35)'); gr.addColorStop(1, 'rgba(255,80,10,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32); }
+
+  function resize() {
+    const r = cv.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    cv.width = Math.max(1, Math.round(W * dpr)); cv.height = Math.max(1, Math.round(H * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  function spawn(kind) {
+    const k = H / 150;                                   // scale with the size of the crack
+    const x = W * (0.05 + 0.9 * (Math.random() + Math.random()) / 2);   // denser toward the bright middle
+    const y = H * CRACK_Y + rnd(-4, 4) * k;
+    if (kind === 'spark') {
+      parts.push({ kind, x, y, vx: rnd(-40, 40) * k, vy: -rnd(55, 115) * k, life: 0, max: rnd(.3, .75), size: rnd(1, 1.8) });
+    } else {
+      parts.push({ kind, x, y, vx: rnd(-7, 7) * k, vy: -rnd(9, 26) * k, life: 0, max: rnd(1.8, 3.6), size: rnd(3, 6.5) * Math.max(.7, k), ph: rnd(0, 6.28), wob: rnd(4, 12) * k });
+    }
+  }
+
+  function frame(t) {
+    raf = requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (t - last) / 1000 || 0.016); last = t;
+    if (!W || !H) { resize(); if (!W) return; }
+    const rate = Math.min(1.6, W / 1100);
+    emberAcc += dt * 8 * rate; sparkAcc += dt * 1.5 * rate;
+    while (emberAcc >= 1) { emberAcc--; if (parts.length < 70) spawn('ember'); }
+    while (sparkAcc >= 1) { sparkAcc--; if (parts.length < 70) spawn('spark'); }
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.life += dt;
+      if (p.life >= p.max) { parts.splice(i, 1); continue; }
+      const u = p.life / p.max;
+      if (p.kind === 'spark') {
+        p.vy += 90 * (H / 150) * dt;                      // sparks arc back down a little
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        const a = 1 - u;
+        ctx.strokeStyle = `rgba(255,${Math.round(235 - 90 * u)},${Math.round(150 - 110 * u)},${a})`;
+        ctx.lineWidth = p.size; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * .035, p.y - p.vy * .035); ctx.stroke();
+      } else {
+        p.x += (p.vx + Math.sin(p.life * 2.2 + p.ph) * p.wob) * dt; p.y += p.vy * dt;
+        const a = Math.sin(Math.PI * u) * (.65 + .35 * Math.sin(p.life * 13 + p.ph));   // fade in/out with a flicker
+        const s = p.size * (1 - .45 * u);
+        ctx.globalAlpha = Math.max(0, a) * .95;
+        ctx.drawImage(dot, p.x - s, p.y - s, s * 2, s * 2);
+        ctx.globalAlpha = 1;
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function start() { if (!raf && !reduce.matches && onScreen && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+  function stop() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+  function update() { if (reduce.matches) { stop(); parts = []; ctx.clearRect(0, 0, W, H); } else start(); }
+
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(cv); else window.addEventListener('resize', resize);
+  if (window.IntersectionObserver) new IntersectionObserver(es => { onScreen = es[0].isIntersecting; onScreen ? start() : stop(); }).observe(cv);
+  document.addEventListener('visibilitychange', () => document.hidden ? stop() : start());
+  if (reduce.addEventListener) reduce.addEventListener('change', update);
+  resize(); update();
+})();
 </script>
 </body>
 </html>
